@@ -9,6 +9,7 @@ import { Server, Lightbulb } from "lucide-react";
 import { ICON_MAP } from "@/lib/icons";
 import { AlertTriangle } from "lucide-react";
 import { CATEGORY_STYLE } from "@/data/components";
+import { formatQPS } from "@/lib/utils";
 import { AWS_REGIONS, isUnavailableInRegion } from "@/data/regionAvailability";
 import { getComponentById } from "@/data/componentLookup";
 import { awsIconUrl } from "@/lib/awsIcon";
@@ -155,7 +156,7 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
           glance. Runtime numbers (utilization bar, status dot) stay gated
           behind the Node Details switch. */}
       <span className="font-mono text-[10px] text-zinc-400">
-        {nodeData.maxQPS === Infinity ? '\u221e' : ((nodeData.maxQPS ?? 0)/1000).toFixed(0) + 'k'} qps
+        {nodeData.maxQPS === Infinity ? '\u221e' : formatQPS(nodeData.maxQPS ?? 0)} qps
       </span>
 
       {/* Replicas badge */}

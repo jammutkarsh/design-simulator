@@ -15,6 +15,7 @@ import {
 } from "@/data/components";
 import { componentMatchesQuery } from "@/data/searchAliases";
 import { getComponentById } from "@/data/componentLookup";
+import { formatQPS } from "@/lib/utils";
 import { awsIconUrl } from "@/lib/awsIcon";
 import { CONCEPT_LIBRARY } from "@/data/conceptLibrary";
 import { Server, GripVertical, Plus, Search as SearchIcon, Sparkles, Trash2, ChevronRight, AlertTriangle } from "lucide-react";
@@ -249,7 +250,7 @@ export function ComponentPalette({ onCreateCustomComponent, onComponentAdded }: 
                               </span>
                             )}
                             <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
-                              {item.maxQPS === Infinity ? "\u221e" : `${(item.maxQPS / 1000).toFixed(0)}k`}
+                              {item.maxQPS === Infinity ? "\u221e" : formatQPS(item.maxQPS)}
                             </span>
                             <button
                               onClick={(e) => {
