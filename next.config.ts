@@ -11,6 +11,10 @@ const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  // OpenNext bundles the .next standalone output into a Workers bundle.
+  // Set explicitly so that a plain `npm run build` also produces it — the
+  // `opennextjs-cloudflare build --skipNextBuild` step then has everything.
+  output: "standalone",
   basePath: basePath || undefined,
   assetPrefix: basePath || undefined,
   // No server-side image optimizer needed — every <img> is a static asset.

@@ -1,7 +1,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"main": ".open-next/worker.js",
-	"name": "system-design-simulator",
+	"name": "design-simulator",
 	"compatibility_date": "2026-12-29",
 	"compatibility_flags": [
 		"nodejs_compat",

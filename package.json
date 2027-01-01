@@ -6,7 +6,7 @@
   "author": "Vijay Gupta (@vijaygupta18)",
   "description": "SystemForge — an open-source system design interview simulator: build architectures, simulate traffic, and get scored.",
   "scripts": {
-    "build": "npm run check:catalog && npm test && next build",
+    "build": "npm run check:catalog && npm test && next build && opennextjs-cloudflare build --skipNextBuild",
     "dev": "next dev",
     "check:catalog": "tsx scripts/check-catalog.ts",
     "start": "next start",
