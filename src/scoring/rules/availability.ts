@@ -49,7 +49,8 @@ export function scoreAvailability(
   // Check DB redundancy (3 pts) — only durable stores count; a replicated
   // cache doesn't protect your data if the database goes down.
   const isReplicatedDurableStore = (n: Node<ComponentNodeData>) =>
-    DURABLE_STORES.has(n.data.componentId) && (n.data.replicas || 1) > 1;
+    [...rolesOf(String(n.data.componentId))].some((r) => DURABLE_STORES.has(r)) &&
+    (n.data.replicas || 1) > 1;
   const hasReplicatedStorage = connectedNodes.some(isReplicatedDurableStore);
   const placedReplicatedStorage = nodes.some(isReplicatedDurableStore);
   if (hasReplicatedStorage) {
@@ -69,7 +70,7 @@ export function scoreAvailability(
   const entryComponents = ["load-balancer", "api-gateway", "cdn"];
   const entryWithMultipleDownstream = connectedNodes.some(
     (n) =>
-      entryComponents.includes(n.data.componentId) &&
+      [...rolesOf(String(n.data.componentId))].some((r) => entryComponents.includes(r)) &&
       (graph.adjacency.get(n.id)?.length ?? 0) >= 2
   );
   const componentTypeCounts = new Map<string, number>();

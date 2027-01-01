@@ -16,6 +16,7 @@ import {
   buildMentorChat,
   MentorConnectionError,
   streamMentorResponse,
+  type SimulationExtras,
   type SnapshotEdge,
   type SnapshotNode,
 } from "@/lib/aiMentor";
@@ -114,6 +115,7 @@ export function AiMentorPanel() {
   const edges = useCanvasStore((s) => s.edges);
   const result = useSimulationStore((s) => s.result);
   const scoreResult = useSimulationStore((s) => s.scoreResult);
+  const simConfig = useSimulationStore((s) => s.config);
   const selectedProblemId = useAppStore((s) => s.selectedProblemId);
   const showToast = useAppStore((s) => s.showToast);
 
@@ -150,6 +152,7 @@ export function AiMentorPanel() {
     const snapshotNodes: SnapshotNode[] = componentNodes.map((n) => {
       const comp = getComponentById(String(n.data.componentId));
       return {
+        id: n.id,
         label: String(n.data.label ?? n.data.componentId),
         service: comp?.awsService ?? String(n.data.componentId),
         category: String(n.data.category ?? "unknown"),
@@ -167,11 +170,18 @@ export function AiMentorPanel() {
       async: e.data?.async,
     }));
 
+    // Ticked results carry `series` + `retryStorm` beyond the base shape —
+    // pass them through so scenario changes actually show up in the review.
+    const tickResult = (result ?? null) as
+      | (NonNullable<typeof result> & SimulationExtras)
+      | null;
+
     return buildDesignSnapshot({
       problem: getProblemById(selectedProblemId),
       nodes: snapshotNodes,
       edges: snapshotEdges,
-      simulation: result ?? undefined,
+      simulation: tickResult ?? undefined,
+      simConfig,
       score: scoreResult ?? undefined,
     });
   };

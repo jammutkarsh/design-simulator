@@ -50,7 +50,10 @@ export function scoreTradeoffs(
   const polyglotTypes = ["sql-db", "nosql-db", "timeseries-db", "graph-db", "search", "object-storage"];
   const storageTypes = new Set<string>();
   for (const n of connectedNodes) {
-    if (polyglotTypes.includes(n.data.componentId)) storageTypes.add(n.data.componentId);
+    // Roles, not ids — "dynamodb" is the id, "nosql-db" the role.
+    for (const role of rolesOf(String(n.data.componentId))) {
+      if (polyglotTypes.includes(role)) storageTypes.add(role);
+    }
   }
   if (storageTypes.size >= 2) {
     score += 3;

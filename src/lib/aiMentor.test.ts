@@ -365,7 +365,7 @@ describe("buildDesignSnapshot", () => {
     const snap = buildDesignSnapshot({
       problem,
       nodes: [
-        { label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 2, maxQPS: 150000 },
+        { id: "n1", label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 2, maxQPS: 150000 },
       ],
       edges: [{ sourceLabel: "EC2", targetLabel: "ElastiCache", protocol: "http", async: false }],
       simulation,
@@ -380,10 +380,46 @@ describe("buildDesignSnapshot", () => {
     expect(snap).toContain("Add a cache.");
   });
 
+  it("reports the sim config and ticked backlog/retry behaviour", () => {
+    const ticked = {
+      ...simulation,
+      series: [
+        { t: 0, offeredQPS: 100000, backlogTotal: 0 },
+        { t: 1, offeredQPS: 400000, backlogTotal: 52000 },
+        { t: 2, offeredQPS: 400000, backlogTotal: 18000 },
+      ],
+      retryStorm: true,
+    };
+    const snap = buildDesignSnapshot({
+      problem,
+      nodes: [
+        { id: "n1", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 },
+      ],
+      edges: [],
+      simulation: ticked,
+      simConfig: { requestsPerSec: 100000, readRatio: 0.9, scenario: "spike", autoscaling: false, retryRate: 0.5 },
+    });
+    expect(snap).toContain("scenario=spike");
+    expect(snap).toContain("retries=0.5");
+    expect(snap).toContain("backlog peaked at 52.0K requests");
+    expect(snap).toContain("RETRY STORM detected");
+    expect(snap).toContain("Peak offered load 400.0K req/s");
+  });
+
+  it("uses node ids to label metrics, not labels-as-ids", () => {
+    const snap = buildDesignSnapshot({
+      nodes: [{ id: "node-1", label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 1, maxQPS: 100000 }],
+      edges: [],
+      simulation,
+    });
+    expect(snap).toContain("ElastiCache:");
+    expect(snap).not.toContain("node-1: 97%");
+  });
+
   it("degrades gracefully without simulation or score", () => {
     const snap = buildDesignSnapshot({
       problem,
-      nodes: [{ label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 }],
+      nodes: [{ id: "n1", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 }],
       edges: [],
     });
     expect(snap).toContain("EC2");
@@ -393,7 +429,7 @@ describe("buildDesignSnapshot", () => {
 
   it("omits config when empty", () => {
     const snap = buildDesignSnapshot({
-      nodes: [{ label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000, config: {} }],
+      nodes: [{ id: "n1", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000, config: {} }],
       edges: [],
     });
     expect(snap).not.toContain("{}");

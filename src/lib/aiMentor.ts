@@ -1,5 +1,5 @@
 import type { Problem } from "@/types/problem";
-import type { SimulationResult } from "@/types/simulation";
+import type { SimulationConfig, SimulationResult } from "@/types/simulation";
 import type { ScoreResult } from "@/types/scoring";
 
 /**
@@ -89,6 +89,7 @@ export class MentorConnectionError extends Error {}
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface SnapshotNode {
+  id: string;
   label: string;
   service: string;
   category: string;
@@ -104,11 +105,19 @@ export interface SnapshotEdge {
   async?: boolean;
 }
 
+/** Time-stepped extras carried by ticked simulation results. */
+export interface SimulationExtras {
+  series?: Array<{ t: number; offeredQPS: number; backlogTotal: number }>;
+  retryStorm?: boolean;
+}
+
 export interface DesignSnapshotInput {
   problem?: Problem;
   nodes: SnapshotNode[];
   edges: SnapshotEdge[];
-  simulation?: SimulationResult;
+  simulation?: SimulationResult & SimulationExtras;
+  /** The load settings the simulation ran with — context the AI needs. */
+  simConfig?: Partial<SimulationConfig>;
   score?: ScoreResult;
 }
 
@@ -125,7 +134,7 @@ function abbrev(n: number): string {
  * terse: labels, numbers, and the app's own feedback — no prose.
  */
 export function buildDesignSnapshot(input: DesignSnapshotInput): string {
-  const { problem, nodes, edges, simulation, score } = input;
+  const { problem, nodes, edges, simulation, simConfig, score } = input;
   const lines: string[] = [];
 
   if (problem) {
@@ -165,17 +174,54 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
   if (simulation && simulation.nodeMetrics instanceof Map) {
     lines.push("");
     lines.push("SIMULATION:");
+
+    // The load settings matter as much as the results — a spike scenario and
+    // a steady run are different reviews even when final metrics look alike.
+    if (simConfig) {
+      lines.push(
+        `Load: ${simConfig.requestsPerSec?.toLocaleString() ?? "?"} req/s, ` +
+          `${Math.round((simConfig.readRatio ?? 0.9) * 100)}% reads, ` +
+          `scenario=${simConfig.scenario ?? "steady"}, ` +
+          `autoscaling=${simConfig.autoscaling ? "on" : "off"}, ` +
+          `retries=${simConfig.retryRate ?? 0}.`,
+      );
+    }
+
     lines.push(
       `Throughput ${abbrev(simulation.throughput)} req/s, ` +
         `longest-path p50 ${simulation.totalLatencyMs.toFixed(0)}ms.`,
     );
+
+    // Time-stepped behaviour: backlog and retry amplification only exist over
+    // time, and they are exactly what the user changes between runs.
+    if (simulation.series && simulation.series.length > 0) {
+      const peak = simulation.series.reduce(
+        (best, s) => (s.backlogTotal > best.backlogTotal ? s : best),
+        simulation.series[0],
+      );
+      const peakOffered = Math.max(...simulation.series.map((s) => s.offeredQPS));
+      if (peak.backlogTotal > 0) {
+        lines.push(
+          `Queue backlog peaked at ${abbrev(peak.backlogTotal)} requests (tick ${peak.t + 1}), ` +
+            `final backlog ${abbrev(simulation.series[simulation.series.length - 1].backlogTotal)}.`,
+        );
+      } else {
+        lines.push("Queue backlog stayed at zero through the run.");
+      }
+      lines.push(
+        `Peak offered load ${abbrev(peakOffered)} req/s` +
+          (simulation.retryStorm ? " — RETRY STORM detected." : "."),
+      );
+    }
+
     const byUtil = [...simulation.nodeMetrics.values()].sort(
       (a, b) => b.utilization - a.utilization,
     );
+    const labelOf = new Map(nodes.map((n) => [n.id, n.label]));
     const shown = byUtil.slice(0, 8);
     lines.push("Node metrics (by utilization):");
     for (const m of shown) {
-      const label = nodes.find((n) => n.label === m.nodeId)?.label ?? m.nodeId;
+      const label = labelOf.get(m.nodeId) ?? m.nodeId;
       lines.push(
         `- ${label}: ${(m.utilization * 100).toFixed(0)}% util, ${abbrev(m.incomingQPS)} req/s, ` +
           `p50 ${m.latencyMs.toFixed(0)}ms, p99 ${m.latencyP99.toFixed(0)}ms` +

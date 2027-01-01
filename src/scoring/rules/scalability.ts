@@ -39,10 +39,12 @@ export function scoreScalability(
     (n) => COMPUTE_CATEGORIES.has(String(n.data.category)) && n.data.scalable
   );
   // NoSQL databases scale horizontally out of the box (replicas=1 is fine);
-  // SQL needs explicit read replicas to scale reads.
-  const isDBScalingNode = (n: Node<ComponentNodeData>) =>
-    n.data.componentId === "nosql-db" ||
-    (n.data.componentId === "sql-db" && (n.data.replicas || 1) > 1);
+  // SQL needs explicit read replicas to scale reads. Roles, not ids — the
+  // raw-id check silently returned false for every AWS service.
+  const isDBScalingNode = (n: Node<ComponentNodeData>) => {
+    const roles = rolesOf(String(n.data.componentId));
+    return roles.has("nosql-db") || (roles.has("sql-db") && (n.data.replicas || 1) > 1);
+  };
   const hasDBScaling = connectedNodes.some(isDBScalingNode);
   const placedDBScaling = nodes.some(isDBScalingNode);
 
@@ -152,7 +154,7 @@ export function scoreScalability(
   let lbToCompute = false;
   if (hasLB && hasScalableCompute) {
     outer: for (const [sourceId, children] of graph.adjacency) {
-      if (nodeMap.get(sourceId)?.data.componentId !== "load-balancer") continue;
+      if (!rolesOf(String(nodeMap.get(sourceId)?.data.componentId)).has("load-balancer")) continue;
       for (const childId of children) {
         const target = nodeMap.get(childId);
         if (!target) continue;
@@ -160,9 +162,9 @@ export function scoreScalability(
           lbToCompute = true;
           break outer;
         }
+        const targetRoles = rolesOf(String(target.data.componentId));
         if (
-          (target.data.componentId === "api-gateway" ||
-            target.data.componentId === "rate-limiter") &&
+          (targetRoles.has("api-gateway") || targetRoles.has("rate-limiter")) &&
           reachesCompute(childId)
         ) {
           lbToCompute = true;
