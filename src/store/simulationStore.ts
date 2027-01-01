@@ -1,6 +1,8 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 import type { SimulationResult, SimulationConfig } from "@/types/simulation";
 import type { ScoreResult } from "@/types/scoring";
+import { safeLocalStorage } from "./safeStorage";
 
 interface SimulationState {
   isRunning: boolean;
@@ -14,6 +16,9 @@ interface SimulationState {
   setResult: (result: SimulationResult | null) => void;
   setScoreResult: (result: ScoreResult | null) => void;
   setShowScore: (show: boolean) => void;
+  /** Clear stale metrics/score — the CONFIG is deliberately kept. */
+  clearResults: () => void;
+  /** Full reset (config included) — only when the whole context changes. */
   reset: () => void;
 }
 
@@ -29,25 +34,41 @@ const defaultConfig: SimulationConfig = {
   readRatio: 0.9,
 };
 
-export const useSimulationStore = create<SimulationState>((set) => ({
-  isRunning: false,
-  config: defaultConfig,
-  result: null,
-  scoreResult: null,
-  showScore: false,
-
-  setRunning: (running) => set({ isRunning: running }),
-  setConfig: (config) =>
-    set((s) => ({ config: { ...s.config, ...config } })),
-  setResult: (result) => set({ result }),
-  setScoreResult: (result) => set({ scoreResult: result }),
-  setShowScore: (show) => set({ showScore: show }),
-  reset: () =>
-    set({
+export const useSimulationStore = create<SimulationState>()(
+  persist(
+    (set) => ({
       isRunning: false,
       config: defaultConfig,
       result: null,
       scoreResult: null,
       showScore: false,
+
+      setRunning: (running) => set({ isRunning: running }),
+      setConfig: (config) =>
+        set((s) => ({ config: { ...s.config, ...config } })),
+      setResult: (result) => set({ result }),
+      setScoreResult: (result) => set({ scoreResult: result }),
+      setShowScore: (show) => set({ showScore: show }),
+      clearResults: () =>
+        set({ result: null, scoreResult: null, showScore: false }),
+      reset: () =>
+        set({
+          isRunning: false,
+          config: defaultConfig,
+          result: null,
+          scoreResult: null,
+          showScore: false,
+        }),
     }),
-}));
+    {
+      name: "systemsim-simulation",
+      version: 1,
+      skipHydration: true,
+      storage: createJSONStorage(() => safeLocalStorage),
+      // The user's last load settings survive reloads; metrics do not.
+      partialize: (s) => ({ config: s.config }),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      migrate: (state) => state as any,
+    }
+  )
+);

@@ -113,8 +113,9 @@ function upgradeComponentNodes(nodes: Node[]): Node[] {
 }
 
 function resetSimulation(): void {
-  // Metrics/score refer to nodes that just changed out from under them.
-  useSimulationStore.getState().reset();
+  // Metrics/score refer to nodes that just changed out from under them. The
+  // config is the user's choice of load — it must survive node edits.
+  useSimulationStore.getState().clearResults();
 }
 
 interface CanvasState {

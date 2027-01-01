@@ -15,8 +15,7 @@ import { edgeTypes } from "./edges/edgeTypes";
 import { useCanvasStore, type ComponentNodeData } from "@/store/canvasStore";
 import { usePenStore } from "@/store/penStore";
 import { useAppStore } from "@/store/appStore";
-import { useHasHydrated } from "@/store/hydration";
-import { getComponentById } from "@/data/componentLookup";
+import { useHasHydrated } from "@/store/hydration";import { getComponentById } from "@/data/componentLookup";
 import { Lock } from "lucide-react";
 import { PenOverlay } from "./PenOverlay";
 
@@ -133,6 +132,10 @@ export function DesignCanvas() {
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
       setSelectedNode(node.id);
+      // Selection should surface its settings: Props tab in the right panel
+      // (bottom sheet on touch), opened if the panel was closed.
+      useAppStore.getState().setActiveRightTab("properties");
+      window.dispatchEvent(new CustomEvent("app:open-right"));
     },
     [setSelectedNode]
   );
@@ -140,6 +143,8 @@ export function DesignCanvas() {
   const onEdgeClick = useCallback(
     (_: React.MouseEvent, edge: Edge) => {
       setSelectedEdge(edge.id);
+      useAppStore.getState().setActiveRightTab("properties");
+      window.dispatchEvent(new CustomEvent("app:open-right"));
     },
     [setSelectedEdge]
   );

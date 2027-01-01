@@ -379,8 +379,9 @@ export const useSavedDesignsStore = create<SavedDesignsState>()(
           edges: restoredEdges,
         });
 
-        // Stale simulation metrics/score refer to the previous canvas.
-        useSimulationStore.getState().reset();
+        // Stale simulation metrics/score refer to the previous canvas. The
+        // config (load settings) is the user's own choice and stays put.
+        useSimulationStore.getState().clearResults();
 
         usePenStore.getState().setStrokes(design.strokes ?? []);
 

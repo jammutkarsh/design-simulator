@@ -97,6 +97,26 @@ export function AppShell() {
     setLoadDialogImport(true);
     setLoadDialogOpen(true);
   }, []);
+
+  // Surface the right panel (desktop toggle if closed; mobile bottom sheet).
+  const openRightPanel = useCallback(() => {
+    const app = useAppStore.getState();
+    if (isMobile) {
+      setMobileRightOpen(true);
+    } else if (!app.rightPanelOpen) {
+      app.toggleRightPanel();
+    }
+  }, [isMobile]);
+
+  // Selecting a node/edge on the canvas asks the right panel to open to Props.
+  useEffect(() => {
+    function handleOpenRight() {
+      openRightPanel();
+    }
+    window.addEventListener("app:open-right", handleOpenRight);
+    return () => window.removeEventListener("app:open-right", handleOpenRight);
+  }, [openRightPanel]);
+
   const handleSimulate = useCallback(() => {
     const { nodes, edges } = useCanvasStore.getState();
     const { config } = useSimulationStore.getState();
@@ -107,6 +127,10 @@ export function AppShell() {
       useAppStore.getState().showToast("No components to simulate", "info");
       return;
     }
+
+    // Show the results where they land.
+    useAppStore.getState().setActiveRightTab("simulation");
+    openRightPanel();
 
     useSimulationStore.getState().setRunning(true);
 
@@ -135,7 +159,7 @@ export function AppShell() {
       useSimulationStore.getState().setRunning(false);
       useAppStore.getState().showToast("Simulation complete!", "success");
     }, 100);
-  }, []);
+  }, [openRightPanel]);
 
   const handleScore = useCallback(() => {
     const { nodes, edges } = useCanvasStore.getState();
@@ -150,12 +174,10 @@ export function AppShell() {
     useSimulationStore.getState().setScoreResult(result);
     useSimulationStore.getState().setShowScore(true);
     useAppStore.getState().setActiveRightTab("score");
-
-    // On mobile, auto-open the right sheet so the score is visible
-    if (isMobile) setMobileRightOpen(true);
+    openRightPanel();
 
     useAppStore.getState().showToast("Design scored!", "success");
-  }, [isMobile]);
+  }, [openRightPanel]);
 
   const handleClearCanvas = useCallback(() => {
     useCanvasStore.getState().clearCanvas();
@@ -196,15 +218,10 @@ export function AppShell() {
   // current design for a nudge. The one-shot store flag survives the panel
   // being unmounted, so it fires regardless of mount timing.
   const handleAskAI = useCallback(() => {
-    const app = useAppStore.getState();
-    if (isMobile) {
-      setMobileRightOpen(true);
-    } else if (!app.rightPanelOpen) {
-      app.toggleRightPanel();
-    }
-    app.setActiveRightTab("ai-mentor");
+    useAppStore.getState().setActiveRightTab("ai-mentor");
+    openRightPanel();
     useAiMentorStore.getState().requestAutoReview();
-  }, [isMobile]);
+  }, [openRightPanel]);
 
   // Practice interview starts immediately — no setup dialog. The user clicked
   // the button, so they want practice mode: start the timer and surface the

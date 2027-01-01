@@ -151,7 +151,7 @@ export const INSTANCE_FAMILIES: Record<string, InstanceFamily> = {
   // ElastiCache node classes.
   "cache.t3": {
     label: "Burstable Cache (cache.t3)",
-    note: "Small burstable cache nodes. Fine for development and modest hot sets.",
+    note: "Small burstable cache nodes. Fine for development and modest hot sets. Every t3 size has 2 vCPU with burst credits — sizes differ in memory, not raw CPU, so simulated throughput is identical within this family; pick an r6g node to raise it.",
     sizes: [
       { size: "cache.t3.micro", vcpu: 2, memoryGiB: 0.5 },
       { size: "cache.t3.small", vcpu: 2, memoryGiB: 1.37 },
