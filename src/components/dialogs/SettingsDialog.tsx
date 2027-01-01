@@ -28,6 +28,33 @@ const switchTrack =
 const switchThumb =
   "absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-[left] duration-150";
 
+const OPTIONAL_SECTIONS: Array<{
+  key: "capacity" | "cost" | "tradeoffs" | "ai-mentor";
+  label: string;
+  description: string;
+}> = [
+  {
+    key: "capacity",
+    label: "Capacity calculator",
+    description: "Per-node capacity arithmetic; the same math is shown in Props.",
+  },
+  {
+    key: "cost",
+    label: "Cost estimation",
+    description: "Bill estimate. Instance types always drive capacity — this only toggles the report.",
+  },
+  {
+    key: "tradeoffs",
+    label: "Trade-offs",
+    description: "Reference cards relevant to your design, plus your logged decisions.",
+  },
+  {
+    key: "ai-mentor",
+    label: "AI Mentor",
+    description: "Local/cloud LLM reviews and nudges. Also reachable from ⌘K (Ask AI).",
+  },
+];
+
 /**
  * Dedicated settings surface. Houses the preferences that used to clutter the
  * top bar: theme, deployment region, and the node-details view toggle, plus a
@@ -40,10 +67,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const setRegion = useAppStore((s) => s.setRegion);
   const nodeDetailsVisible = useAppStore((s) => s.nodeDetailsVisible);
   const toggleNodeDetails = useAppStore((s) => s.toggleNodeDetails);
-  const costEnabled = useAppStore((s) => s.costEnabled);
-  const setCostEnabled = useAppStore((s) => s.setCostEnabled);
-  const capacityEnabled = useAppStore((s) => s.capacityEnabled);
-  const setCapacityEnabled = useAppStore((s) => s.setCapacityEnabled);
+  const sectionEnabled = useAppStore((s) => s.sectionEnabled);
+  const toggleSection = useAppStore((s) => s.toggleSection);
 
   return (
     <ModalShell
@@ -135,52 +160,37 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           </button>
         </section>
 
-        {/* Capacity calculator */}
+        {/* Right-panel sections — everything beyond Props/Simulate/Score is
+            opt-in, keeping the panel minimal by default. */}
         <section>
-          <button
-            onClick={() => setCapacityEnabled(!capacityEnabled)}
-            role="switch"
-            aria-checked={capacityEnabled}
-            className="flex w-full items-center gap-2.5 text-left"
-          >
-            <Gauge className="h-3.5 w-3.5 text-zinc-400" />
-            <span className="flex-1">
-              <span className="block text-xs font-medium text-zinc-200">Capacity calculator</span>
-              <span className="block text-[11px] text-zinc-500">
-                Show the Capacity section in the right panel. The per-node
-                capacity arithmetic is already visible in Props.
-              </span>
-            </span>
-            <span className={`${switchTrack} ${capacityEnabled ? "bg-cyan-500" : "bg-zinc-700"}`}>
-              <span
-                className={`${switchThumb} ${capacityEnabled ? "left-[13px]" : "left-0.5"}`}
-              />
-            </span>
-          </button>
-        </section>
-
-        {/* Cost estimation */}
-        <section>
-          <button
-            onClick={() => setCostEnabled(!costEnabled)}
-            role="switch"
-            aria-checked={costEnabled}
-            className="flex w-full items-center gap-2.5 text-left"
-          >
-            <Gauge className="h-3.5 w-3.5 text-zinc-400" />
-            <span className="flex-1">
-              <span className="block text-xs font-medium text-zinc-200">Cost estimation</span>
-              <span className="block text-[11px] text-zinc-500">
-                Show the Cost section in the right panel. Instance types always
-                drive capacity (RPS) — this only toggles the bill estimate.
-              </span>
-            </span>
-            <span className={`${switchTrack} ${costEnabled ? "bg-cyan-500" : "bg-zinc-700"}`}>
-              <span
-                className={`${switchThumb} ${costEnabled ? "left-[13px]" : "left-0.5"}`}
-              />
-            </span>
-          </button>
+          <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            Right panel sections
+          </p>
+          <div className="space-y-2">
+            {OPTIONAL_SECTIONS.map((section) => (
+              <button
+                key={section.key}
+                onClick={() => toggleSection(section.key)}
+                role="switch"
+                aria-checked={sectionEnabled[section.key]}
+                className="flex w-full items-center gap-2.5 text-left"
+              >
+                <span className="flex-1">
+                  <span className="block text-xs font-medium text-zinc-200">{section.label}</span>
+                  <span className="block text-[11px] text-zinc-500">{section.description}</span>
+                </span>
+                <span
+                  className={`${switchTrack} ${sectionEnabled[section.key] ? "bg-cyan-500" : "bg-zinc-700"}`}
+                >
+                  <span
+                    className={`${switchThumb} ${
+                      sectionEnabled[section.key] ? "left-[13px]" : "left-0.5"
+                    }`}
+                  />
+                </span>
+              </button>
+            ))}
+          </div>
         </section>
 
         {/* Keyboard shortcuts */}

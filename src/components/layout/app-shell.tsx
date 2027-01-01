@@ -218,6 +218,8 @@ export function AppShell() {
   // current design for a nudge. The one-shot store flag survives the panel
   // being unmounted, so it fires regardless of mount timing.
   const handleAskAI = useCallback(() => {
+    // The mentor section is opt-in; asking for it means you want it.
+    useAppStore.getState().setSectionEnabled("ai-mentor", true);
     useAppStore.getState().setActiveRightTab("ai-mentor");
     openRightPanel();
     useAiMentorStore.getState().requestAutoReview();

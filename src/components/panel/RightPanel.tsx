@@ -84,18 +84,26 @@ const RIGHT_SECTIONS = [
 function RightTabs({ onSimulate }: { onSimulate: () => void }) {
   const activeRightTab = useAppStore((s) => s.activeRightTab);
   const setActiveRightTab = useAppStore((s) => s.setActiveRightTab);
-  const costEnabled = useAppStore((s) => s.costEnabled);
-  const capacityEnabled = useAppStore((s) => s.capacityEnabled);
+  const sectionEnabled = useAppStore((s) => s.sectionEnabled);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Cost and Capacity are optional — off until enabled in Settings. If either
-  // was the active section when disabled, fall back to Props.
-  const sections = RIGHT_SECTIONS.filter(
-    (s) => (s.value !== "cost" || costEnabled) && (s.value !== "capacity" || capacityEnabled),
-  );
-  const disabledFallback =
-    (activeRightTab === "cost" && !costEnabled) || (activeRightTab === "capacity" && !capacityEnabled);
-  const effectiveTab = disabledFallback ? "properties" : activeRightTab;
+  // Props, Simulate, and Score are always available; everything else is
+  // opt-in via Settings. If a hidden section was the active one, fall back
+  // to Props rather than showing a blank panel.
+  const OPTIONAL_OF: Partial<Record<string, "capacity" | "cost" | "tradeoffs" | "ai-mentor">> = {
+    capacity: "capacity",
+    cost: "cost",
+    tradeoffs: "tradeoffs",
+    "ai-mentor": "ai-mentor",
+  };
+  const sections = RIGHT_SECTIONS.filter((s) => {
+    const optional = OPTIONAL_OF[s.value];
+    return !optional || sectionEnabled[optional];
+  });
+  const effectiveTab = (() => {
+    const optional = OPTIONAL_OF[activeRightTab];
+    return optional && !sectionEnabled[optional] ? "properties" : activeRightTab;
+  })();
   const activeLabel =
     RIGHT_SECTIONS.find((s) => s.value === effectiveTab)?.label ?? "Props";
 
