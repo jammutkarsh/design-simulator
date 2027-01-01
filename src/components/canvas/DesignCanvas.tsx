@@ -1,10 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, type DragEvent } from "react";
+import { useCallback, useEffect, useRef, type DragEvent } from "react";
 import {
   ReactFlow,
-  Controls,
-  MiniMap,
   Background,
   BackgroundVariant,
   useReactFlow,
@@ -19,31 +17,10 @@ import { usePenStore } from "@/store/penStore";
 import { useAppStore } from "@/store/appStore";
 import { useHasHydrated } from "@/store/hydration";
 import { getComponentById } from "@/data/componentLookup";
-import { BookOpen, GraduationCap, Layers, Lock, MousePointer2, Sparkles, HelpCircle } from "lucide-react";
-import { motion } from "framer-motion";
-
-// Orchestrated staggered reveal for the empty state — one deliberate page-load
-// moment rather than scattered micro-animations.
-const emptyContainer = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.08, delayChildren: 0.04 } },
-};
-const emptyItem = {
-  hidden: { opacity: 0, y: 12 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const } },
-};
-import { CanvasTabBar } from "./CanvasTabBar";
+import { Lock } from "lucide-react";
 import { PenOverlay } from "./PenOverlay";
-import { PenToolbar } from "./PenToolbar";
 
-interface DesignCanvasProps {
-  onPickProblem?: () => void;
-  onLoadReference?: () => void;
-  onStartInterview?: () => void;
-  onShowGuide?: () => void;
-}
-
-export function DesignCanvas({ onPickProblem, onLoadReference, onStartInterview, onShowGuide }: DesignCanvasProps = {}) {
+export function DesignCanvas() {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
   const { screenToFlowPosition, fitView } = useReactFlow();
 
@@ -61,10 +38,12 @@ export function DesignCanvas({ onPickProblem, onLoadReference, onStartInterview,
   const isReadOnly = tabs.find((t) => t.id === activeTabId)?.readOnly === true;
   const penMode = usePenStore((s) => s.mode);
   const isDark = useAppStore((s) => s.theme) === "dark";
+  const canvasLocked = useAppStore((s) => s.canvasLocked);
   const dotColor = isDark ? "rgba(155,172,205,0.24)" : "rgba(70,85,115,0.20)";
   const lineColor = isDark ? "rgba(150,165,195,0.05)" : "rgba(70,85,115,0.05)";
-  const minimapMask = isDark ? "rgba(9,11,14,0.7)" : "rgba(228,232,240,0.6)";
-  const penActive = penMode !== "off";
+  // Note mode is a one-shot placement action, not a drawing mode — it must
+  // not disable panning the way pen/eraser do.
+  const penActive = penMode === "pen" || penMode === "eraser";
 
   // Re-fit the viewport whenever the user switches canvas tabs
   const initialTabRef = useRef(true);
@@ -165,28 +144,35 @@ export function DesignCanvas({ onPickProblem, onLoadReference, onStartInterview,
     [setSelectedEdge]
   );
 
-  const onPaneClick = useCallback(() => {
-    setSelectedNode(null);
-    setSelectedEdge(null);
-  }, [setSelectedNode, setSelectedEdge]);
-
-  const miniMapNodeColor = useMemo(
-    () => (node: Node) => {
-      const data = node.data as ComponentNodeData;
-      const status = data.status as string;
-      if (status === "critical") return "#ef4444";
-      if (status === "warning") return "#f59e0b";
-      if (status === "healthy") return "#10b981";
-      return "#52525b";
+  const onPaneClick = useCallback(
+    (event: React.MouseEvent) => {
+      // Note tool: place a free-flowing text note where the pane was clicked,
+      // then open its editor immediately. One-shot — the tool turns itself off.
+      if (usePenStore.getState().mode === "note") {
+        const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+        const newNode: Node = {
+          id: `text-${crypto.randomUUID()}`,
+          type: "text",
+          position,
+          data: { text: "" },
+          connectable: false,
+        };
+        addNode(newNode);
+        usePenStore.getState().setMode("off");
+        const id = newNode.id;
+        setTimeout(() => {
+          window.dispatchEvent(new CustomEvent("textnode:edit", { detail: { id } }));
+        }, 30);
+        return;
+      }
+      setSelectedNode(null);
+      setSelectedEdge(null);
     },
-    []
+    [screenToFlowPosition, addNode, setSelectedNode, setSelectedEdge],
   );
-
-  const isEmpty = nodes.length === 0;
 
   return (
     <div ref={reactFlowWrapper} className="relative flex-1 flex flex-col">
-      <CanvasTabBar />
       <div className="relative flex-1 bg-background">
       <ReactFlow
         className="sf-canvas h-full w-full"
@@ -205,12 +191,12 @@ export function DesignCanvas({ onPickProblem, onLoadReference, onStartInterview,
         defaultEdgeOptions={{ type: "animated" }}
         fitView
         proOptions={{ hideAttribution: true }}
-        panOnDrag={!penActive}
-        zoomOnScroll={!penActive}
-        zoomOnPinch={!penActive}
-        nodesDraggable={!penActive && !isReadOnly}
-        nodesConnectable={!penActive && !isReadOnly}
-        elementsSelectable={!penActive}
+        panOnDrag={!penActive && !canvasLocked}
+        zoomOnScroll={!penActive && !canvasLocked}
+        zoomOnPinch={!penActive && !canvasLocked}
+        nodesDraggable={!penActive && !isReadOnly && !canvasLocked}
+        nodesConnectable={!penActive && !isReadOnly && !canvasLocked}
+        elementsSelectable={!penActive && !canvasLocked}
         connectionRadius={30}
         deleteKeyCode={null}
         snapToGrid
@@ -233,22 +219,9 @@ export function DesignCanvas({ onPickProblem, onLoadReference, onStartInterview,
           color={dotColor}
           className="!bg-transparent"
         />
-        <Controls
-          className="!rounded-md !border !border-zinc-800 !bg-zinc-900 !shadow-sm [&>button]:!border-zinc-800 [&>button]:!bg-zinc-900 [&>button]:!text-zinc-400 [&>button:hover]:!bg-zinc-800 [&>button:hover]:!text-zinc-200"
-          position="bottom-left"
-        />
-        <MiniMap
-          className="!hidden !rounded-md !border !border-zinc-800 !bg-zinc-900 md:!block"
-          maskColor={minimapMask}
-          nodeColor={miniMapNodeColor}
-          position="bottom-right"
-          // Lifted above the corner Support FAB so the two don't overlap
-          style={{ width: 140, height: 90, bottom: 72 }}
-        />
       </ReactFlow>
 
         <PenOverlay />
-        <PenToolbar />
 
         {/* Read-only hint for reference tabs */}
         {isReadOnly && (
@@ -258,124 +231,6 @@ export function DesignCanvas({ onPickProblem, onLoadReference, onStartInterview,
           </div>
         )}
       </div>
-
-      {/* Welcome / empty state */}
-      {isEmpty && (
-        <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 pb-4 md:pb-0">
-          <motion.div
-            variants={emptyContainer}
-            initial="hidden"
-            animate="show"
-            className="pointer-events-auto flex w-full max-w-lg flex-col items-center gap-6 text-center"
-          >
-            <motion.div
-              variants={emptyItem}
-              className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-cyan-500/10 to-transparent shadow-[0_0_40px_-10px_rgba(6,182,212,0.4)]"
-            >
-              <Layers className="h-6 w-6 text-cyan-400" />
-            </motion.div>
-            <motion.div variants={emptyItem} className="space-y-1.5">
-              <h1 className="font-display text-lg font-bold tracking-[-0.02em] text-zinc-50 md:text-xl">
-                Build an architecture that scales
-              </h1>
-              <p className="mx-auto max-w-sm text-xs leading-relaxed text-zinc-400 md:text-sm">
-                Pick a problem, drop infrastructure components onto the canvas, and get scored the way an interviewer would evaluate you.
-              </p>
-            </motion.div>
-
-            {onShowGuide && (
-              <motion.button
-                variants={emptyItem}
-                onClick={onShowGuide}
-                className="inline-flex items-center gap-1.5 rounded-full border border-zinc-700/70 bg-zinc-900/60 px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:border-cyan-500/40 hover:text-cyan-300"
-              >
-                <HelpCircle className="h-3.5 w-3.5" />
-                New here? See how it works
-              </motion.button>
-            )}
-
-            <motion.div variants={emptyItem} className="grid w-full gap-2 sm:grid-cols-3">
-              <QuickStartCard
-                icon={<BookOpen className="h-3.5 w-3.5" />}
-                title="Pick a problem"
-                hint="35 real interview questions"
-                onClick={onPickProblem}
-              />
-              <QuickStartCard
-                icon={<Sparkles className="h-3.5 w-3.5" />}
-                title="Load reference"
-                hint="Open a sample solution"
-                onClick={onLoadReference}
-              />
-              <QuickStartCard
-                icon={<GraduationCap className="h-3.5 w-3.5" />}
-                title="Practice interview"
-                hint="Timed 6-phase mock"
-                onClick={onStartInterview}
-                accent
-              />
-            </motion.div>
-
-            <motion.div variants={emptyItem} className="hidden flex-wrap items-center justify-center gap-3 text-[11px] text-zinc-500 md:flex">
-              <span className="flex items-center gap-1.5">
-                <kbd className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px]">⌘K</kbd>
-                command palette
-              </span>
-              <span className="text-zinc-700">·</span>
-              <span className="flex items-center gap-1.5">
-                <MousePointer2 className="h-3 w-3" />
-                Drag from the sidebar
-              </span>
-              <span className="text-zinc-700">·</span>
-              <span className="flex items-center gap-1">
-                <kbd className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px]">⌘E</kbd>
-                export
-              </span>
-              <span className="text-zinc-700">·</span>
-              <span className="flex items-center gap-1">
-                <kbd className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px]">⌘↵</kbd>
-                simulate
-              </span>
-            </motion.div>
-          </motion.div>
-        </div>
-      )}
     </div>
-  );
-}
-
-function QuickStartCard({
-  icon,
-  title,
-  hint,
-  onClick,
-  accent,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  hint: string;
-  onClick?: () => void;
-  accent?: boolean;
-}) {
-  if (!onClick) return null;
-  return (
-    <button
-      onClick={onClick}
-      className={`group flex flex-col items-start gap-1.5 rounded-lg border bg-zinc-900/60 p-3 text-left transition-all hover:-translate-y-0.5 hover:bg-zinc-900 ${
-        accent
-          ? "border-cyan-500/30 hover:border-cyan-400/60 hover:shadow-[0_0_24px_-8px_rgba(6,182,212,0.5)]"
-          : "border-zinc-800 hover:border-zinc-700"
-      }`}
-    >
-      <span
-        className={`flex h-6 w-6 items-center justify-center rounded-md ${
-          accent ? "bg-cyan-500/15 text-cyan-400" : "bg-zinc-800 text-zinc-400 group-hover:text-zinc-200"
-        }`}
-      >
-        {icon}
-      </span>
-      <span className="text-xs font-medium text-zinc-200">{title}</span>
-      <span className="text-[11px] leading-tight text-zinc-500">{hint}</span>
-    </button>
   );
 }

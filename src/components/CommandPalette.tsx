@@ -5,11 +5,12 @@ import { motion } from "framer-motion";
 import { useReactFlow, type Node } from "@xyflow/react";
 import {
   Search, Play, Trophy, Save, FolderOpen, GraduationCap, Download,
-  Trash2, Undo2, Redo2, Coffee, Box, Puzzle, CornerDownLeft, HelpCircle,
+  Trash2, Box, Puzzle, CornerDownLeft, HelpCircle, Settings, Sparkles,
 } from "lucide-react";
 import { SYSTEM_COMPONENTS } from "@/data/components";
+import { componentSearchText } from "@/data/searchAliases";
 import type { SystemComponent } from "@/types/component";
-import { PROBLEMS } from "@/data/problems";
+import { PROBLEMS, sortedProblems } from "@/data/problems";
 import { useCustomProblemsStore } from "@/store/customProblemsStore";
 import { useCustomComponentsStore } from "@/store/customComponentsStore";
 import { useCanvasStore, type ComponentNodeData } from "@/store/canvasStore";
@@ -23,6 +24,11 @@ interface CommandItem {
   hint?: string;
   icon: React.ComponentType<{ className?: string }>;
   run: () => void;
+  /**
+   * Extra text the item should match on (aliases, concept, description).
+   * Shown label stays clean; matching and ranking happen against this.
+   */
+  searchText?: string;
 }
 
 interface CommandPaletteProps {
@@ -36,20 +42,40 @@ interface CommandPaletteProps {
     onStartInterview: () => void;
     onLoadReference: () => void;
     onClear: () => void;
-    onOpenSupport: () => void;
+    onOpenSettings: () => void;
+    onAskAI: () => void;
     onShowGuide: () => void;
   };
 }
 
-/** Subsequence fuzzy match — returns true if all chars of q appear in order in s. */
-function fuzzy(q: string, s: string): boolean {
-  let i = 0;
-  for (const ch of q) {
-    i = s.indexOf(ch, i);
-    if (i === -1) return false;
-    i++;
+/**
+ * Subsequence fuzzy match — all chars of q appear in order in s, and the
+ * match must START at a word boundary. The boundary rule is what stops a
+ * short query like "dns" from matching mid-word ("coordination service"),
+ * while still forgiving typos that begin where a word begins.
+ */
+export function fuzzy(q: string, s: string): boolean {
+  if (q.length === 0) return true;
+  let start = 0;
+  while (true) {
+    const idx = s.indexOf(q[0], start);
+    if (idx === -1) return false;
+    const atBoundary = idx === 0 || /[\s\-_/]/.test(s[idx - 1] ?? "");
+    if (atBoundary) {
+      let i = idx + 1;
+      let ok = true;
+      for (const ch of q.slice(1)) {
+        i = s.indexOf(ch, i);
+        if (i === -1) {
+          ok = false;
+          break;
+        }
+        i++;
+      }
+      if (ok) return true;
+    }
+    start = idx + 1;
   }
-  return true;
 }
 
 /**
@@ -57,7 +83,7 @@ function fuzzy(q: string, s: string): boolean {
  * Exact > prefix > word-prefix > substring > subsequence, so the best matches
  * (components included) always surface at the top regardless of group.
  */
-function scoreMatch(query: string, label: string): number {
+export function scoreMatch(query: string, label: string): number {
   const q = query.toLowerCase();
   const s = label.toLowerCase();
   if (s === q) return 1000;
@@ -72,13 +98,12 @@ function scoreMatch(query: string, label: string): number {
 export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [componentMode, setComponentMode] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const { screenToFlowPosition } = useReactFlow();
   const addNode = useCanvasStore((s) => s.addNode);
-  const undo = useCanvasStore((s) => s.undo);
-  const redo = useCanvasStore((s) => s.redo);
   const setSelectedProblem = useAppStore((s) => s.setSelectedProblem);
   const setActiveLeftTab = useAppStore((s) => s.setActiveLeftTab);
   const showToast = useAppStore((s) => s.showToast);
@@ -123,6 +148,7 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
   const items = useMemo<CommandItem[]>(() => {
     const a = actions;
     const actionItems: CommandItem[] = [
+      { id: "act-ai", group: "Actions", label: "Ask AI — nudge me on this design", icon: Sparkles, run: a.onAskAI },
       { id: "act-guide", group: "Actions", label: "How SystemForge works", icon: HelpCircle, run: a.onShowGuide },
       { id: "act-sim", group: "Actions", label: "Run simulation", hint: "⌘↵", icon: Play, run: a.onSimulate },
       { id: "act-score", group: "Actions", label: "Score design", hint: "⌘⇧S", icon: Trophy, run: a.onScore },
@@ -130,12 +156,10 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
       { id: "act-interview", group: "Actions", label: "Start practice interview", icon: GraduationCap, run: a.onStartInterview },
       { id: "act-save", group: "Actions", label: "Save design", hint: "⌘S", icon: Save, run: a.onSave },
       { id: "act-load", group: "Actions", label: "Load design", hint: "⌘O", icon: FolderOpen, run: a.onLoad },
-      { id: "act-undo", group: "Actions", label: "Undo", hint: "⌘Z", icon: Undo2, run: undo },
-      { id: "act-redo", group: "Actions", label: "Redo", hint: "⌘⇧Z", icon: Redo2, run: redo },
       { id: "act-clear", group: "Actions", label: "Clear canvas", icon: Trash2, run: a.onClear },
-      { id: "act-support", group: "Actions", label: "Support the project", icon: Coffee, run: a.onOpenSupport },
+      { id: "act-settings", group: "Actions", label: "Open settings", icon: Settings, run: a.onOpenSettings },
     ];
-    const problemItems: CommandItem[] = [...PROBLEMS, ...customProblems].map((p) => ({
+    const problemItems: CommandItem[] = [...customProblems, ...sortedProblems(PROBLEMS)].map((p) => ({
       id: `prob-${p.id}`,
       group: "Problems",
       label: p.title,
@@ -154,25 +178,31 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
       hint: "Add to canvas",
       icon: ICON_MAP[c.icon] ?? Puzzle,
       run: () => addComponent(c),
+      // Common names and generic concepts match too: "dns" finds Route 53,
+      // "redis" finds ElastiCache — the alias layer shared with the palette.
+      searchText: componentSearchText(c),
     }));
     return [...actionItems, ...problemItems, ...componentItems];
-  }, [actions, customProblems, allComponents, undo, redo, setSelectedProblem, setActiveLeftTab, showToast, addComponent]);
+  }, [actions, customProblems, allComponents, setSelectedProblem, setActiveLeftTab, showToast, addComponent]);
 
   const q = query.trim();
   const grouped = q === "";
   const filtered = useMemo(() => {
+    // Component mode: only the component catalog, nothing else.
+    const pool = componentMode ? items.filter((it) => it.group === "Components") : items;
     if (q === "") {
+      if (componentMode) return pool;
       // No query: show everything in group order (Actions → Problems → Components).
       const order = { Actions: 0, Problems: 1, Components: 2 };
-      return items.slice().sort((x, y) => order[x.group] - order[y.group]);
+      return pool.slice().sort((x, y) => order[x.group] - order[y.group]);
     }
     // With a query: rank purely by relevance so the best match leads, whatever its group.
-    return items
-      .map((it) => ({ it, sc: scoreMatch(q, it.label) }))
+    return pool
+      .map((it) => ({ it, sc: scoreMatch(q, it.searchText ?? it.label) }))
       .filter((x) => x.sc >= 0)
       .sort((a, b) => b.sc - a.sc || a.it.label.length - b.it.label.length)
       .map((x) => x.it);
-  }, [items, q]);
+  }, [items, q, componentMode]);
 
   // Focus the input on mount. The parent remounts this component on open
   // (via `key`), so mount === freshly opened and state starts clean.
@@ -184,11 +214,18 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
   const choose = useCallback(
     (item: CommandItem | undefined) => {
       if (!item) return;
+      // Component mode is a quick-add flow: add and keep the palette open.
+      if (componentMode && item.group === "Components") {
+        item.run();
+        setQuery("");
+        setActive(0);
+        return;
+      }
       onClose();
       // defer so the palette closes before any dialog opens
       setTimeout(() => item.run(), 0);
     },
-    [onClose],
+    [onClose, componentMode],
   );
 
   const onKeyDown = useCallback(
@@ -205,9 +242,14 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
       } else if (e.key === "Escape") {
         e.preventDefault();
         onClose();
+      } else if (e.key === "/" && query === "") {
+        // Toggle component mode — only components are searched and added.
+        e.preventDefault();
+        setComponentMode((v) => !v);
+        setActive(0);
       }
     },
-    [filtered, active, choose, onClose],
+    [filtered, active, choose, onClose, query],
   );
 
   // Scroll active item into view
@@ -245,13 +287,27 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
             ref={inputRef}
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
-            placeholder="Search problems, components, actions…"
+            placeholder={componentMode ? "Add components — type to search…" : "Search problems, components, actions…"}
             // Inline outline:none beats the global *:focus-visible ring — the modal
             // context already makes focus obvious, so the boxed ring looks wrong here.
             style={{ outline: "none", boxShadow: "none" }}
             className="h-12 w-full bg-transparent text-[15px] text-zinc-100 placeholder:text-zinc-500"
             aria-label="Search commands"
           />
+          <button
+            onClick={() => { setComponentMode((v) => !v); setQuery(""); setActive(0); }}
+            role="switch"
+            aria-checked={componentMode}
+            title="Component mode — search and add components only (press / to toggle)"
+            className={`hidden shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-colors sm:flex ${
+              componentMode
+                ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
+                : "border-zinc-700/70 text-zinc-500 hover:text-zinc-300"
+            }`}
+          >
+            <Box className="h-3 w-3" />
+            Components
+          </button>
           <kbd className="hidden shrink-0 rounded border border-zinc-700/70 bg-zinc-800/80 px-1.5 py-0.5 font-mono text-[11px] text-zinc-500 sm:block">esc</kbd>
         </div>
 
@@ -261,9 +317,10 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
           ) : (
             filtered.map((item, idx) => {
               const Icon = item.icon;
-              // Group headers only when browsing (no query); when ranking by
-              // relevance, show each row's group as a small inline tag instead.
-              const showHeader = grouped && item.group !== lastGroup;
+              // Group headers only when browsing (no query) and not in
+              // component mode; when ranking by relevance, show each row's
+              // group as a small inline tag instead.
+              const showHeader = grouped && !componentMode && item.group !== lastGroup;
               lastGroup = item.group;
               return (
                 <div key={item.id}>

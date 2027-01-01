@@ -3130,6 +3130,287 @@ export const INTERVIEW_DATA: ProblemInterviewData[] = [
       peakMultiplier: "3x weekday working hours, Monday morning merge rushes; near-zero weekend troughs make autoscaling pay for itself",
     },
   },
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // LEADERBOARD
+  // ─────────────────────────────────────────────────────────────────────────────
+  {
+    problemId: "leaderboard",
+    requirements: [
+      { id: "r1", text: "Submit a score after each match/game", category: "functional", importance: "critical" },
+      { id: "r2", text: "Fetch the global top-100 leaderboard", category: "functional", importance: "critical" },
+      { id: "r3", text: "Fetch a player's own rank, even outside the top-100", category: "functional", importance: "important" },
+      { id: "r4", text: "Weekly/monthly season resets with archived boards", category: "functional", importance: "nice-to-have" },
+      { id: "r5", text: "Top-100 query < 50ms at p99 under 100K reads/sec", category: "non-functional", importance: "critical" },
+      { id: "r6", text: "New scores visible on the board within seconds", category: "non-functional", importance: "important" },
+      { id: "r7", text: "Survive the hot-key problem (everyone reads the same board)", category: "non-functional", importance: "critical" },
+    ],
+    followUpQuestions: [
+      { id: "q1", question: "Every player reads the same top-100 list. How do you stop that single key from becoming a bottleneck?", category: "scale", hint: "Think hot keys and read replicas", answer: "This is the classic hot-key problem. Serve the board from multiple read replicas of the sorted set, or split it across N key copies so readers hit a random shard. In-process caches with a 1-5s TTL absorb most traffic. The write path stays a single writer, which is cheap: top-100 updates are ~5K/sec, while reads are 100K/sec." },
+      { id: "q2", question: "What happens if the cache holding the board dies?", category: "failure", hint: "Recompute vs replicate", answer: "With replicas, promote another. If all are gone, recompute: for a sorted set that means rebuilding from the durable score store, or fall back to an ORDER BY + LIMIT query against the database — slower but correct. A materialized board view can be rebuilt asynchronously." },
+      { id: "q3", question: "How do you break ties between players with equal scores?", category: "consistency", hint: "Deterministic tiebreakers", answer: "Use a deterministic composite: (score, timestamp) with the earlier timestamp ranking higher, or (score, playerId) as a stable final tiebreaker. Store the composite so the sort order is total and stable, and document it so players can predict their rank." },
+      { id: "q4", question: "How do you answer 'my rank' for a player outside the top-100 without scanning everyone?", category: "optimization", hint: "ZRANK vs percentile buckets", answer: "Inside the sorted set, ZRANK is O(log N). For players outside it, store each player's best score and answer approximate rank from precomputed percentile buckets: count players whose best score exceeds theirs, plus their position within their bucket. Players accept approximate ranks ('~45,000th') outside the top-100." },
+      { id: "q5", question: "Score submissions spike 10x after a tournament. How does the write path cope?", category: "scale", hint: "Queue the writes", answer: "Batch submissions through a message queue; workers apply them to the sorted set in order, coalescing bursts. Durable per-score history goes to the database (the audit log), the board itself may lag seconds. This keeps the write path from stalling the read path." },
+    ],
+    referenceAPIs: [
+      { method: "POST", path: "/api/v1/scores", description: "Submit a score after a match", requestBody: "{ playerId: string, score: int, matchId: string }", response: "HTTP 202 { accepted: true }" },
+      { method: "GET", path: "/api/v1/leaderboards/global?top=100", description: "Fetch the global top-K board", response: "{ entries: [{ rank, playerId, score, achievedAt }] }" },
+      { method: "GET", path: "/api/v1/players/{playerId}/rank", description: "Fetch own rank plus neighbors (rank ±5)", response: "{ rank, entries: [{ rank, playerId, score }] }" },
+    ],
+    dataModel: [
+      {
+        name: "global_board",
+        type: "cache",
+        fields: [
+          { name: "member", type: "string", note: "playerId in a Redis ZSET" },
+          { name: "score", type: "float", note: "ZSET score; tiebroken by timestamp" },
+        ],
+      },
+      {
+        name: "players",
+        type: "nosql",
+        fields: [
+          { name: "player_id", type: "string", note: "Primary key" },
+          { name: "best_score", type: "float" },
+          { name: "season", type: "string" },
+          { name: "updated_at", type: "datetime" },
+        ],
+        partitionKey: "player_id",
+      },
+      {
+        name: "score_events",
+        type: "nosql",
+        fields: [
+          { name: "player_id", type: "string" },
+          { name: "score", type: "float" },
+          { name: "match_id", type: "string" },
+          { name: "ts", type: "datetime", note: "Audit/anti-cheat history" },
+        ],
+        partitionKey: "player_id",
+      },
+    ],
+    estimationHints: {
+      dailyActiveUsers: "20M DAU checking the board ~10x/day → ~200M reads/day ≈ 2.3K reads/sec average",
+      readWriteRatio: "~20:1 — 5K score writes/sec vs 100K board reads/sec at peak",
+      storagePerItem: "~200 bytes per score event; 5K writes/sec → 43M events/day ≈ 8.6 GB/day ≈ 3 TB/year (a season archive is ~750 GB)",
+      peakMultiplier: "5x during launch evenings and tournament weekends",
+    },
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // WEBHOOK DELIVERY
+  // ─────────────────────────────────────────────────────────────────────────────
+  {
+    problemId: "webhook-delivery",
+    requirements: [
+      { id: "r1", text: "Customer registers an HTTPS endpoint URL for an event type", category: "functional", importance: "critical" },
+      { id: "r2", text: "On event, POST the event JSON to the endpoint until acknowledged (2xx)", category: "functional", importance: "critical" },
+      { id: "r3", text: "Retry failed deliveries with exponential backoff + jitter", category: "functional", importance: "critical" },
+      { id: "r4", text: "At-least-once delivery with an idempotency key on every attempt", category: "functional", importance: "critical" },
+      { id: "r5", text: "Dead-letter path: disable endpoint after N failures and notify the customer", category: "functional", importance: "important" },
+      { id: "r6", text: "HMAC-signed payloads so consumers can verify authenticity", category: "functional", importance: "important" },
+      { id: "r7", text: "Per-endpoint rate limiting and isolation between customers", category: "non-functional", importance: "important" },
+      { id: "r8", text: "Enqueue latency < 100ms — producers never wait on a customer endpoint", category: "non-functional", importance: "critical" },
+      { id: "r9", text: "50M events/day with 10x spikes when a big customer has an incident", category: "non-functional", importance: "critical" },
+    ],
+    followUpQuestions: [
+      { id: "q1", question: "A consumer receives the same event twice. What does that mean for the API contract?", category: "consistency", hint: "At-least-once vs exactly-once", answer: "You are promising at-least-once, so make dedup easy: send the stable event id on every attempt and document 'dedupe by event id'. Consumers make handlers idempotent (idempotency-keyed upserts, a seen-events table). At-least-once delivery + idempotent consumers is how real systems get effectively-once processing." },
+      { id: "q2", question: "All retries are exhausted and the endpoint still fails. What happens to the event?", category: "failure", hint: "Dead-letter queue", answer: "The event moves to a dead-letter queue — never silently dropped. The subscription is disabled and the customer is notified. A dashboard shows failed events and lets the customer re-enable the endpoint and replay from the DLQ." },
+      { id: "q3", question: "One customer's endpoint hangs for 30 seconds per request. How do you protect everyone else?", category: "scale", hint: "Noisy-neighbor isolation", answer: "Isolate by customer: per-endpoint queues or per-customer worker pools, plus a circuit breaker that opens after a threshold of failures. Without this, a few slow endpoints can occupy all delivery workers and stall the entire fleet." },
+      { id: "q4", question: "Why exponential backoff with jitter, instead of retrying every minute?", category: "optimization", hint: "Thundering herd", answer: "When a popular customer's endpoint goes down, thousands of deliveries fail at the same instant. Fixed-interval retries fire again in unison and stampede the endpoint the moment it recovers. Backoff spreads attempts over time; random jitter decorrelates them, smoothing the load." },
+      { id: "q5", question: "How do consumers verify a webhook really came from you?", category: "security", hint: "HMAC signatures", answer: "Sign the payload with HMAC-SHA256 using a per-endpoint secret and send the signature in a header (e.g., X-Signature). The consumer recomputes and compares. Never rely on the source IP or a shared 'secret' in the body. Optionally add a timestamp to prevent replay." },
+    ],
+    referenceAPIs: [
+      { method: "POST", path: "/api/v1/subscriptions", description: "Register an endpoint for event types", requestBody: "{ url: string, eventTypes: string[], secret: string }", response: "{ subscriptionId: string }" },
+      { method: "POST", path: "/api/v1/events", description: "Emit an event for delivery", requestBody: "{ eventType: string, payload: object }", response: "HTTP 202 { eventId: string }" },
+      { method: "GET", path: "/api/v1/events/{eventId}/deliveries", description: "List delivery attempts for an event", response: "{ attempts: [{ status, at, responseCode, error }] }" },
+      { method: "POST", path: "/api/v1/subscriptions/{id}/replay", description: "Replay events from a time range (after recovery)", response: "{ replayJobId: string }" },
+    ],
+    dataModel: [
+      {
+        name: "subscriptions",
+        type: "nosql",
+        fields: [
+          { name: "subscription_id", type: "string", note: "Primary key" },
+          { name: "url", type: "string" },
+          { name: "event_types", type: "string[]" },
+          { name: "secret", type: "string", note: "HMAC key, encrypted at rest" },
+          { name: "status", type: "enum", note: "active, disabled" },
+          { name: "consecutive_failures", type: "int" },
+        ],
+        partitionKey: "subscription_id",
+      },
+      {
+        name: "events",
+        type: "nosql",
+        fields: [
+          { name: "event_id", type: "string", note: "Primary key — the idempotency key" },
+          { name: "event_type", type: "string" },
+          { name: "payload", type: "json" },
+          { name: "created_at", type: "datetime" },
+        ],
+        partitionKey: "event_id",
+      },
+      {
+        name: "deliveries",
+        type: "nosql",
+        fields: [
+          { name: "delivery_id", type: "string" },
+          { name: "event_id", type: "string" },
+          { name: "subscription_id", type: "string" },
+          { name: "attempt", type: "int" },
+          { name: "status", type: "enum", note: "pending, succeeded, failed, dead_lettered" },
+          { name: "next_retry_at", type: "datetime", note: "Drives the backoff schedule" },
+        ],
+        partitionKey: "event_id",
+        indexes: ["next_retry_at"],
+      },
+    ],
+    estimationHints: {
+      dailyActiveUsers: "50M events/day fanned out to ~500K customer endpoints",
+      readWriteRatio: "~4:1 — dashboard/status reads vs event writes; deliveries to customer endpoints are outbound and don't count against our API QPS",
+      storagePerItem: "~2KB per event + ~200 bytes per delivery attempt (~2 attempts/event average) → ~100GB/day raw events, delivery logs ~20GB/day with 30-day retention",
+      peakMultiplier: "10x during incidents — a payment processor's outage fans out to every one of its customers simultaneously",
+    },
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // THUMBNAIL SERVICE
+  // ─────────────────────────────────────────────────────────────────────────────
+  {
+    problemId: "thumbnail-service",
+    requirements: [
+      { id: "r1", text: "Upload an image (up to 10MB) and receive immediate acknowledgment", category: "functional", importance: "critical" },
+      { id: "r2", text: "Asynchronously generate standard sizes (100px, 640px, 1080px)", category: "functional", importance: "critical" },
+      { id: "r3", text: "Serve resized variants quickly from the edge (CDN)", category: "functional", importance: "critical" },
+      { id: "r4", text: "Retry failed processing; quarantine poison images to a DLQ", category: "functional", importance: "important" },
+      { id: "r5", text: "Idempotent processing — retried events must not duplicate work", category: "functional", importance: "important" },
+      { id: "r6", text: "Identical images stored once (content-addressable storage)", category: "functional", importance: "nice-to-have" },
+      { id: "r7", text: "Reads (~50K/sec) dominate writes (~500/sec uploads)", category: "non-functional", importance: "critical" },
+      { id: "r8", text: "Upload acknowledgment < 200ms", category: "non-functional", importance: "critical" },
+    ],
+    followUpQuestions: [
+      { id: "q1", question: "The resize worker crashes mid-job. What happens to that image?", category: "failure", hint: "Queue redelivery", answer: "The queue's visibility timeout expires and the message is redelivered to another worker. Because the job is idempotent — output written to a deterministic key keyed by (image, size) — reprocessing either skips existing output or overwrites with identical bytes. Nothing is lost and nothing is duplicated." },
+      { id: "q2", question: "A viral image gets 1M requests in an hour. What absorbs that?", category: "scale", hint: "Immutable objects + CDN", answer: "Variants are immutable, the perfect CDN workload: long TTLs at the edge and versioned keys when you regenerate. The CDN absorbs the reads; the storage origin only serves cold misses, so the origin sees a tiny fraction of the traffic." },
+      { id: "q3", question: "Do you need exactly-once processing for resize jobs?", category: "consistency", hint: "Idempotency beats exactly-once", answer: "No. Exactly-once is notoriously hard; idempotency is easy. Key each job by (image, size), write output to a deterministic location, and on a duplicate event check whether output already exists and skip. At-least-once delivery + idempotent jobs gives correct results every time." },
+      { id: "q4", question: "Two different users upload the same image. How do you avoid storing it twice?", category: "optimization", hint: "Content addressing", answer: "Name the original by SHA-256 of its bytes. The second upload's hash lookup finds the object already exists, so you store a reference instead of a copy — and skip reprocessing entirely. Dedup becomes a lookup rather than a comparison." },
+      { id: "q5", question: "Uploads spike 10x. How do the workers cope?", category: "scale", hint: "Queue absorbs, workers lag", answer: "The queue absorbs the burst — uploads are already acknowledged, so processing may lag minutes without user impact. Workers autoscale on queue depth. The only real risk is queue backlog, which drains once the burst passes." },
+    ],
+    referenceAPIs: [
+      { method: "POST", path: "/api/v1/images", description: "Request an upload (returns presigned URL)", requestBody: "{ contentType: string, sizeBytes: int }", response: "{ imageId: string, uploadUrl: string }" },
+      { method: "PUT", path: "{uploadUrl}", description: "Client uploads directly to object storage (presigned)", response: "HTTP 200" },
+      { method: "GET", path: "/images/{imageId}", description: "Fetch the original image", response: "Image bytes" },
+      { method: "GET", path: "/images/{imageId}?size=640", description: "Fetch a resized variant (served from CDN)", response: "Image bytes" },
+    ],
+    dataModel: [
+      {
+        name: "images",
+        type: "nosql",
+        fields: [
+          { name: "image_id", type: "string", note: "Primary key" },
+          { name: "owner_id", type: "string" },
+          { name: "original_key", type: "string", note: "Content-hash key in object storage" },
+          { name: "variants", type: "map", note: "{ 100: key, 640: key, 1080: key }" },
+          { name: "status", type: "enum", note: "uploaded, processing, ready, failed" },
+          { name: "created_at", type: "datetime" },
+        ],
+        partitionKey: "image_id",
+      },
+      {
+        name: "jobs",
+        type: "nosql",
+        fields: [
+          { name: "job_id", type: "string" },
+          { name: "image_id", type: "string" },
+          { name: "size", type: "int" },
+          { name: "attempts", type: "int" },
+          { name: "status", type: "enum" },
+        ],
+        partitionKey: "image_id",
+      },
+      {
+        name: "bodies",
+        type: "cache",
+        fields: [
+          { name: "content_hash", type: "string", note: "Dedup lookup: exists? reuse : store" },
+        ],
+      },
+    ],
+    estimationHints: {
+      dailyActiveUsers: "50M DAU uploading ~1 image/day on average → ~50M uploads/day ≈ 580/sec average",
+      readWriteRatio: "~100:1 — serving thumbnails dominates; 50K reads/sec vs 500 uploads/sec at peak",
+      storagePerItem: "~500KB avg original + 3 variants ≈ 1.5MB/image → ~75TB/day raw; dedup + compression typically cut the footprint 40-60%",
+      peakMultiplier: "3x around live events; upload bursts are absorbed by the queue, not the API",
+    },
+  },
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // PASTEBIN
+  // ─────────────────────────────────────────────────────────────────────────────
+  {
+    problemId: "pastebin",
+    requirements: [
+      { id: "r1", text: "Create a paste (up to 10MB of text) and get a short URL", category: "functional", importance: "critical" },
+      { id: "r2", text: "Anyone with the URL can view the paste", category: "functional", importance: "critical" },
+      { id: "r3", text: "Configurable expiration: 10 min, 1 hour, 1 day, 1 week, never", category: "functional", importance: "critical" },
+      { id: "r4", text: "Syntax highlighting for common languages", category: "functional", importance: "important" },
+      { id: "r5", text: "Optional password protection for private pastes", category: "functional", importance: "nice-to-have" },
+      { id: "r6", text: "Deduplicate identical paste bodies (store the body once)", category: "functional", importance: "nice-to-have" },
+      { id: "r7", text: "Read latency < 100ms even for viral pastes", category: "non-functional", importance: "critical" },
+      { id: "r8", text: "Reads outnumber writes 100:1 (10K reads/sec vs ~100 writes/sec)", category: "non-functional", importance: "critical" },
+    ],
+    followUpQuestions: [
+      { id: "q1", question: "How do you generate paste ids that can't be guessed or enumerated?", category: "consistency", hint: "Entropy vs sequential counters", answer: "Random base62 ids of 6-8 characters (36-47 bits of entropy) — short enough to share, infeasible to guess. Never base62-encode a sequential counter: ids become enumerable and someone can walk the entire corpus. Handle the rare collision on insert, or pre-generate keys with a KGS." },
+      { id: "q2", question: "A paste goes viral — 1M reads in an hour. What happens to your origin?", category: "scale", hint: "CDN + request coalescing", answer: "Paste bodies are immutable, so cache aggressively: hot pastes at the CDN edge, cache-aside at the app tier. When a cache entry expires, coalesce the refill — let one request refill while others wait — and jitter TTLs so hot entries don't expire together (the cache-stampede failure)." },
+      { id: "q3", question: "Two users paste identical text. How do you store it once?", category: "optimization", hint: "Content hashing", answer: "SHA-256 the body and store it under the content-hash key in object storage. Each metadata row points at that key. Track a reference count so the body is deleted only when the last referencing paste expires." },
+      { id: "q4", question: "How do pastes actually expire?", category: "failure", hint: "Lazy deletion + sweeper", answer: "Two mechanisms: lazily — check expiry on every read and return 404 — and a periodic background sweeper that purges expired metadata rows and unreferenced bodies. Lazy handles correctness (no expired paste is ever served), the sweeper reclaims space." },
+      { id: "q5", question: "How do you prevent abuse — spam, phishing, malware pastes?", category: "security", hint: "Rate limits + scanning", answer: "Rate-limit creation per IP/API key, require CAPTCHA for anonymous creators, and scan pastes against phishing/malware feeds at write time. Add a report flow so abusive content can be taken down quickly." },
+    ],
+    referenceAPIs: [
+      { method: "POST", path: "/api/v1/pastes", description: "Create a paste", requestBody: "{ content: string, language?: string, expiresIn?: string, password?: string }", response: "{ pasteId: string, url: string, expiresAt: string }" },
+      { method: "GET", path: "/api/v1/pastes/{pasteId}", description: "Get paste metadata for the view page", response: "{ pasteId, language, createdAt, expiresAt, viewCount }" },
+      { method: "GET", path: "/api/v1/pastes/{pasteId}/content", description: "Get the raw body (served from CDN/object storage)", response: "text/plain body" },
+      { method: "DELETE", path: "/api/v1/pastes/{pasteId}", description: "Delete your own paste", response: "{ success: boolean }" },
+    ],
+    dataModel: [
+      {
+        name: "pastes",
+        type: "nosql",
+        fields: [
+          { name: "paste_id", type: "string", note: "Primary key — random base62, 6-8 chars" },
+          { name: "content_hash", type: "string", note: "Points at the body in object storage" },
+          { name: "language", type: "string" },
+          { name: "expires_at", type: "datetime" },
+          { name: "password_hash", type: "string", note: "Optional" },
+          { name: "created_at", type: "datetime" },
+        ],
+        partitionKey: "paste_id",
+      },
+      {
+        name: "bodies",
+        type: "nosql",
+        fields: [
+          { name: "content_hash", type: "string", note: "Object-storage key (SHA-256)" },
+          { name: "ref_count", type: "int", note: "Deletion when it reaches zero" },
+        ],
+        partitionKey: "content_hash",
+      },
+      {
+        name: "hot_pastes",
+        type: "cache",
+        fields: [
+          { name: "paste_id", type: "string", note: "Cache key" },
+          { name: "body", type: "string", note: "Cached content for popular pastes" },
+        ],
+      },
+    ],
+    estimationHints: {
+      dailyActiveUsers: "10M MAU, ~10% creating weekly → ~1M pastes/week ≈ 1.7 creates/sec average",
+      readWriteRatio: "100:1 — 10K reads/sec vs ~100 writes/sec at peak",
+      storagePerItem: "~5KB avg paste × 100M pastes/year ≈ 500GB/year raw; dedup typically saves 30-50%",
+      peakMultiplier: "10x+ on a viral paste — a single paste can spike reads, which is exactly what the CDN exists for",
+    },
+  },
 ];
 
 export function getInterviewData(problemId: string): ProblemInterviewData | undefined {

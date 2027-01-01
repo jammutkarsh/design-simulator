@@ -138,3 +138,18 @@ describe("layout", () => {
     }
   });
 });
+
+describe("reference rationale", () => {
+  it("attaches a why note to every node of every reference solution", () => {
+    // The canvas callout explains each component on click; a missing why would
+    // silently leave learners without the explanation this feature exists for.
+    for (const p of PROBLEMS) {
+      const { nodes } = buildReferenceGraph(p);
+      expect(nodes.length, p.id).toBeGreaterThan(0);
+      for (const n of nodes) {
+        expect(typeof n.data.why, `${p.id} / ${n.data.componentId}`).toBe("string");
+        expect((n.data.why as string).length, `${p.id} / ${n.data.componentId}`).toBeGreaterThan(20);
+      }
+    }
+  });
+});

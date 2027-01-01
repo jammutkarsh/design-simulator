@@ -1,0 +1,401 @@
+import { describe, it, expect } from "vitest";
+import { createServer, type Server, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import {
+  buildDesignSnapshot,
+  buildMentorChat,
+  buildMentorSystemPrompt,
+  envMentorSettings,
+  extractTextDelta,
+  streamMentorResponse,
+  trimHistory,
+} from "@/lib/aiMentor";
+import type { SimulationResult } from "@/types/simulation";
+import type { ScoreResult } from "@/types/scoring";
+import type { Problem } from "@/types/problem";
+
+describe("extractTextDelta", () => {
+  it("parses Ollama NDJSON chat chunks", () => {
+    expect(
+      extractTextDelta('{"model":"llama3.2","message":{"role":"assistant","content":"Hello "},"done":false}'),
+    ).toBe("Hello ");
+  });
+
+  it("parses Ollama generate-style chunks", () => {
+    expect(extractTextDelta('{"response":"hi","done":false}')).toBe("hi");
+  });
+
+  it("parses OpenAI-compatible SSE chunks", () => {
+    expect(
+      extractTextDelta('data: {"choices":[{"delta":{"content":" world"}}]}'),
+    ).toBe(" world");
+  });
+
+  it("parses Anthropic content_block_delta chunks", () => {
+    expect(
+      extractTextDelta('data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"advice"}}'),
+    ).toBe("advice");
+  });
+
+  it("ignores Anthropic bookkeeping events", () => {
+    expect(extractTextDelta('data: {"type":"message_start","message":{"id":"m"}}')).toBe("");
+    expect(extractTextDelta('data: {"type":"content_block_stop","index":0}')).toBe("");
+    expect(extractTextDelta('data: {"type":"message_stop"}')).toBe("");
+    expect(extractTextDelta('data: {"type":"ping"}')).toBe("");
+  });
+
+  it("ignores [DONE], empty payloads, and garbage", () => {
+    expect(extractTextDelta("data: [DONE]")).toBe("");
+    expect(extractTextDelta("data:")).toBe("");
+    expect(extractTextDelta("")).toBe("");
+    expect(extractTextDelta("this is not json")).toBe("");
+    expect(extractTextDelta("{not json")).toBe("");
+  });
+
+  it("survives a missing delta field", () => {
+    expect(extractTextDelta('data: {"choices":[{"delta":{}}]}')).toBe("");
+  });
+});
+
+describe("envMentorSettings", () => {
+  const KEYS = [
+    "NEXT_PUBLIC_AI_PROVIDER",
+    "NEXT_PUBLIC_AI_BASE_URL",
+    "NEXT_PUBLIC_AI_MODEL",
+    "NEXT_PUBLIC_AI_API_KEY",
+  ] as const;
+
+  const withEnv = (values: Record<string, string | undefined>, fn: () => void) => {
+    const saved = new Map<string, string | undefined>();
+    for (const key of KEYS) {
+      saved.set(key, process.env[key]);
+      if (values[key] === undefined) delete process.env[key];
+      else process.env[key] = values[key];
+    }
+    try {
+      fn();
+    } finally {
+      for (const key of KEYS) {
+        const v = saved.get(key);
+        if (v === undefined) delete process.env[key];
+        else process.env[key] = v;
+      }
+    }
+  };
+
+  it("returns only what the environment provides", () => {
+    withEnv({ NEXT_PUBLIC_AI_MODEL: "gpt-4o-mini" }, () => {
+      const settings = envMentorSettings();
+      expect(settings.model).toBe("gpt-4o-mini");
+      expect(settings.provider).toBeUndefined();
+      expect(settings.apiKey).toBeUndefined();
+    });
+  });
+
+  it("accepts known providers and rejects unknown ones", () => {
+    withEnv({ NEXT_PUBLIC_AI_PROVIDER: "anthropic" }, () => {
+      expect(envMentorSettings().provider).toBe("anthropic");
+    });
+    withEnv({ NEXT_PUBLIC_AI_PROVIDER: "bogus" }, () => {
+      expect(envMentorSettings().provider).toBeUndefined();
+    });
+  });
+
+  it("is empty when no env is set", () => {
+    withEnv({}, () => {
+      expect(envMentorSettings()).toEqual({});
+    });
+  });
+});
+
+describe("trimHistory", () => {
+  it("keeps the tail of the conversation and never drops the streaming message", () => {
+    const history = Array.from({ length: 30 }, (_, i) => ({
+      role: (i % 2 === 0 ? "user" : "assistant") as const,
+      content: `m${i}`,
+    }));
+    const trimmed = trimHistory(history, 24);
+    expect(trimmed).toHaveLength(24);
+    expect(trimmed[0].content).toBe("m6");
+    expect(trimmed[trimmed.length - 1].content).toBe("m29");
+    expect(history).toHaveLength(30); // never mutates its input
+  });
+
+  it("leaves short histories untouched", () => {
+    const history = [{ role: "user" as const, content: "hi" }];
+    expect(trimHistory(history)).toBe(history);
+  });
+});
+
+describe("streamMentorResponse against a mock local server", () => {
+  // A real model server is not available in CI; this reproduces the exact
+  // wire formats Ollama (NDJSON /api/chat) and OpenAI-compatible servers
+  // (SSE /chat/completions) emit, so URL construction, headers, and the
+  // streaming parser are exercised end-to-end over real HTTP.
+  async function withServer(
+    handler: (req: IncomingMessage, res: ServerResponse, body: string) => void | Promise<void>,
+    fn: (baseUrl: string) => Promise<void>,
+  ): Promise<void> {
+    const server: Server = createServer((req, res) => {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => void Promise.resolve(handler(req, res, body)));
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    const port = (server.address() as AddressInfo).port;
+    try {
+      await fn(`http://127.0.0.1:${port}`);
+    } finally {
+      await new Promise((r) => server.close(r));
+    }
+  }
+
+  it("streams Ollama NDJSON from /api/chat", async () => {
+    await withServer(
+      (req, res, body) => {
+        expect(req.url).toBe("/api/chat");
+        expect(req.method).toBe("POST");
+        const parsed = JSON.parse(body);
+        expect(parsed.stream).toBe(true);
+        expect(parsed.model).toBe("llama3.2");
+        expect(parsed.messages[0].role).toBe("system");
+        expect(parsed.messages[parsed.messages.length - 1].role).toBe("user");
+        res.writeHead(200, { "Content-Type": "application/x-ndjson" });
+        res.write('{"model":"llama3.2","message":{"role":"assistant","content":"Hel"},"done":false}\n');
+        res.write('{"model":"llama3.2","message":{"role":"assistant","content":"lo"},"done":true}\n');
+        res.end();
+      },
+      async (baseUrl) => {
+        const parts: string[] = [];
+        await streamMentorResponse(
+          { provider: "ollama", baseUrl, model: "llama3.2", nudgeMode: true },
+          [{ role: "system", content: "s" }, { role: "user", content: "u" }],
+          { onDelta: (d) => parts.push(d) },
+        );
+        expect(parts.join("")).toBe("Hello");
+      },
+    );
+  });
+
+  it("streams OpenAI-compatible SSE from /chat/completions", async () => {
+    await withServer(
+      (req, res, body) => {
+        expect(req.url).toBe("/chat/completions");
+        expect(req.headers.authorization).toBe("Bearer sk-test-key");
+        const parsed = JSON.parse(body);
+        expect(parsed.messages[0].role).toBe("system");
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.write('data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n');
+        res.write('data: {"choices":[{"delta":{"content":" there"}}]}\n\n');
+        res.write("data: [DONE]\n\n");
+        res.end();
+      },
+      async (baseUrl) => {
+        const parts: string[] = [];
+        await streamMentorResponse(
+          { provider: "openai", baseUrl, model: "gpt-4o-mini", apiKey: "sk-test-key", nudgeMode: false },
+          [{ role: "system", content: "s" }, { role: "user", content: "u" }],
+          { onDelta: (d) => parts.push(d) },
+        );
+        expect(parts.join("")).toBe("Hi there");
+      },
+    );
+  });
+
+  it("streams Anthropic SSE from /messages with its required headers and body shape", async () => {
+    await withServer(
+      (req, res, body) => {
+        expect(req.url).toBe("/messages");
+        expect(req.headers["x-api-key"]).toBe("sk-ant-key");
+        expect(req.headers["anthropic-version"]).toBe("2023-06-01");
+        expect(req.headers["anthropic-dangerous-direct-browser-access"]).toBe("true");
+        expect(req.headers.authorization).toBeUndefined();
+        const parsed = JSON.parse(body);
+        expect(parsed.model).toBe("claude-opus-5-6");
+        expect(parsed.max_tokens).toBe(1024);
+        expect(parsed.system).toBe("system prompt");
+        expect(parsed.messages).toEqual([
+          { role: "user", content: "u" },
+          { role: "assistant", content: "previous" },
+          { role: "user", content: "SNAP\n\nfollow up?" },
+        ]);
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.write('data: {"type":"content_block_start","index":0}\n\n');
+        res.write('data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Nudge"}}\n\n');
+        res.write('data: {"type":"message_stop"}\n\n');
+        res.end();
+      },
+      async (baseUrl) => {
+        const parts: string[] = [];
+        await streamMentorResponse(
+          {
+            provider: "anthropic",
+            baseUrl,
+            model: "claude-opus-5-6",
+            apiKey: "sk-ant-key",
+            nudgeMode: true,
+          },
+          [
+            { role: "system", content: "system prompt" },
+            { role: "user", content: "u" },
+            { role: "assistant", content: "previous" },
+            { role: "user", content: "SNAP\n\nfollow up?" },
+          ],
+          { onDelta: (d) => parts.push(d) },
+        );
+        expect(parts.join("")).toBe("Nudge");
+      },
+    );
+  });
+
+  it("refuses Anthropic without an API key before any network call", async () => {
+    await expect(
+      streamMentorResponse(
+        { provider: "anthropic", baseUrl: "https://api.anthropic.com/v1", model: "m", nudgeMode: true },
+        [{ role: "user", content: "u" }],
+        { onDelta: () => {} },
+      ),
+    ).rejects.toThrow(/API key/);
+  });
+
+  it("turns a 404 into a MentorConnectionError with the pull hint", async () => {
+    await withServer(
+      (_req, res) => {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end('{"error":"model not found"}');
+      },
+      async (baseUrl) => {
+        await expect(
+          streamMentorResponse(
+            { provider: "ollama", baseUrl, model: "missing-model", nudgeMode: true },
+            [{ role: "user", content: "u" }],
+            { onDelta: () => {} },
+          ),
+        ).rejects.toThrow(/404/);
+        await expect(
+          streamMentorResponse(
+            { provider: "ollama", baseUrl, model: "missing-model", nudgeMode: true },
+            [{ role: "user", content: "u" }],
+            { onDelta: () => {} },
+          ),
+        ).rejects.toThrow(/ollama pull missing-model/);
+      },
+    );
+  });
+});
+
+describe("buildMentorSystemPrompt", () => {
+  it("nudge mode forbids solving and asks for one Socratic question", () => {
+    const p = buildMentorSystemPrompt(true);
+    expect(p).toMatch(/nudge/i);
+    expect(p).toMatch(/never to solve/i);
+    expect(p).toMatch(/ONE pointed/i);
+  });
+
+  it("review mode demands a structured critique", () => {
+    const p = buildMentorSystemPrompt(false);
+    expect(p).toMatch(/Weaknesses/i);
+    expect(p).toMatch(/deep-dive follow-up/i);
+  });
+});
+
+describe("buildMentorChat", () => {
+  it("leads with the system prompt and re-attaches the snapshot to the last message", () => {
+    const settings = { provider: "ollama" as const, baseUrl: "http://localhost:11434", model: "m", nudgeMode: true };
+    const history = [{ role: "assistant" as const, content: "earlier" }];
+    const chat = buildMentorChat(settings, "SNAP", history, "follow up?");
+    expect(chat[0]).toEqual({ role: "system", content: buildMentorSystemPrompt(true) });
+    expect(chat[1]).toEqual(history[0]);
+    expect(chat[2].role).toBe("user");
+    expect(chat[2].content).toContain("SNAP");
+    expect(chat[2].content).toContain("follow up?");
+  });
+});
+
+describe("buildDesignSnapshot", () => {
+  const problem: Problem = {
+    id: "p",
+    title: "Leaderboard",
+    difficulty: "Easy",
+    description: "Design a leaderboard.",
+    requirements: { readsPerSec: 100000, writesPerSec: 5000, storageGB: 200, latencyMs: 50, users: "20M DAU" },
+    constraints: ["Top-100 < 50ms"],
+    hints: [],
+    referenceSolution: { nodes: [], edges: [] },
+    tags: [],
+  };
+
+  const simulation: SimulationResult = {
+    nodeMetrics: new Map([
+      [
+        "n1",
+        {
+          nodeId: "n1",
+          incomingQPS: 100000,
+          incomingReads: 90000,
+          incomingWrites: 10000,
+          absorbedReads: 0,
+          effectiveQPS: 100000,
+          utilization: 0.97,
+          latencyMs: 42,
+          latencyP99: 240,
+          status: "critical",
+          isBottleneck: true,
+        },
+      ],
+    ]),
+    totalLatencyMs: 42,
+    bottleneckNodes: ["n1"],
+    throughput: 100000,
+    timestamp: 1,
+    warnings: ["retry storm"],
+  };
+
+  const score: ScoreResult = {
+    total: 53,
+    categories: [
+      { category: "Scalability", score: 9, maxScore: 20, feedback: ["Add a cache."], passed: [] },
+    ],
+    verdict: "Decent",
+    verdictColor: "#000",
+    summary: "ok",
+  };
+
+  it("carries problem, design, metrics, and score into one text", () => {
+    const snap = buildDesignSnapshot({
+      problem,
+      nodes: [
+        { label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 2, maxQPS: 150000 },
+      ],
+      edges: [{ sourceLabel: "EC2", targetLabel: "ElastiCache", protocol: "http", async: false }],
+      simulation,
+      score,
+    });
+    expect(snap).toContain("Leaderboard");
+    expect(snap).toContain("ElastiCache");
+    expect(snap).toContain("EC2 -> ElastiCache");
+    expect(snap).toContain("BOTTLENECK");
+    expect(snap).toContain("retry storm");
+    expect(snap).toContain("53/100");
+    expect(snap).toContain("Add a cache.");
+  });
+
+  it("degrades gracefully without simulation or score", () => {
+    const snap = buildDesignSnapshot({
+      problem,
+      nodes: [{ label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 }],
+      edges: [],
+    });
+    expect(snap).toContain("EC2");
+    expect(snap).not.toContain("SIMULATION");
+    expect(snap).not.toContain("SCORE:");
+  });
+
+  it("omits config when empty", () => {
+    const snap = buildDesignSnapshot({
+      nodes: [{ label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000, config: {} }],
+      edges: [],
+    });
+    expect(snap).not.toContain("{}");
+  });
+});

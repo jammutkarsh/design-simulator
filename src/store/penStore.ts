@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { safeLocalStorage } from "./safeStorage";
 
-export type PenMode = "off" | "pen" | "eraser";
+export type PenMode = "off" | "pen" | "eraser" | "note";
 
 export interface Stroke {
   id: string;

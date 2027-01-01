@@ -9,37 +9,30 @@ import {
   PanelLeft,
   PanelRight,
   Trash2,
-  Download,
   ImageIcon,
   FileCode2,
   FileJson,
   Save,
   FolderOpen,
-  StickyNote,
+  File,
+  Upload,
+  BookOpen,
   GraduationCap,
-  Plus,
   MoreHorizontal,
-  Heart,
-  Coffee,
-  Undo2,
-  Redo2,
   Loader2,
-  Sun,
-  Moon,
-  Gauge,
+  Settings,
 } from "lucide-react";
 import { useAppStore } from "@/store/appStore";
-import { AWS_REGIONS } from "@/data/regionAvailability";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useSimulationStore } from "@/store/simulationStore";
 import { usePenStore } from "@/store/penStore";
 import { PROBLEMS } from "@/data/problems";
 import { useCustomProblemsStore } from "@/store/customProblemsStore";
-import { type Node, useReactFlow } from "@xyflow/react";
-import { loadReferenceIntoTab } from "@/lib/loadReference";
 import { exportAsPng, exportAsSvg, exportAsJSON } from "@/lib/exportCanvas";
 import { ConfirmDialog } from "@/components/dialogs/ConfirmDialog";
-import { assetPath } from "@/lib/assetPath";
+import { PenToolbar } from "@/components/canvas/PenToolbar";
+import { InterviewIndicator } from "@/components/interview/InterviewIndicator";
+import { useInterviewStore } from "@/store/interviewStore";
 
 interface TopBarProps {
   onSimulate: () => void;
@@ -47,66 +40,35 @@ interface TopBarProps {
   onClearCanvas: () => void;
   onSave: () => void;
   onLoad: () => void;
+  onImport: () => void;
+  onToggleReference: () => void;
   onStartInterview: () => void;
-  onCreateProblem: () => void;
-  onOpenSupport: () => void;
+  onOpenSettings: () => void;
   onToggleLeft: () => void;
   onToggleRight: () => void;
 }
 
-export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onStartInterview, onCreateProblem, onOpenSupport, onToggleLeft, onToggleRight }: TopBarProps) {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
+export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onImport, onToggleReference, onStartInterview, onOpenSettings, onToggleLeft, onToggleRight }: TopBarProps) {
+  const [fileOpen, setFileOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
-  const { screenToFlowPosition } = useReactFlow();
-  const addNode = useCanvasStore((s) => s.addNode);
   const isSimulating = useSimulationStore((s) => s.isRunning);
-
-  // Undo/redo — subscribe to stack lengths so the buttons enable/disable reactively
-  const canUndo = useCanvasStore((s) => s.history.length > 0);
-  const canRedo = useCanvasStore((s) => s.future.length > 0);
-  const activeTabReadOnly = useCanvasStore(
-    (s) => s.tabs.find((t) => t.id === s.activeTabId)?.readOnly === true,
-  );
-  const undo = useCanvasStore((s) => s.undo);
-  const redo = useCanvasStore((s) => s.redo);
+  const interviewMode = useInterviewStore((s) => s.mode);
 
   const selectedProblemId = useAppStore((s) => s.selectedProblemId);
-  const setSelectedProblem = useAppStore((s) => s.setSelectedProblem);
-  const theme = useAppStore((s) => s.theme);
-  const toggleTheme = useAppStore((s) => s.toggleTheme);
-  const region = useAppStore((s) => s.region);
-  const setRegion = useAppStore((s) => s.setRegion);
-  const nodeDetailsVisible = useAppStore((s) => s.nodeDetailsVisible);
-  const toggleNodeDetails = useAppStore((s) => s.toggleNodeDetails);
+
+  // True while a reference tab is active — drives the Reference toggle state.
+  const referenceActive = useCanvasStore(
+    (s) => (s.tabs.find((t) => t.id === s.activeTabId)?.id ?? "").startsWith("ref-"),
+  );
 
   const customProblems = useCustomProblemsStore((s) => s.problems);
   const currentProblem =
     PROBLEMS.find((p) => p.id === selectedProblemId) ??
     customProblems.find((p) => p.id === selectedProblemId);
 
-  const addTextNote = useCallback(() => {
-    // Center of the visible canvas (not the window — sidebars offset it)
-    const wrapper = document.querySelector(".react-flow");
-    const rect = wrapper?.getBoundingClientRect();
-    const position = screenToFlowPosition({
-      x: rect ? rect.left + rect.width / 2 : window.innerWidth / 2,
-      y: rect ? rect.top + rect.height / 2 : window.innerHeight / 2,
-    });
-
-    const newNode: Node = {
-      id: `text-${crypto.randomUUID()}`,
-      type: "text",
-      position,
-      data: { text: "" },
-      connectable: false,
-    };
-    addNode(newNode);
-  }, [screenToFlowPosition, addNode]);
-
   const handleExportPng = useCallback(async () => {
-    setExportOpen(false);
+    setFileOpen(false);
     const name = currentProblem?.title ?? "design";
     try {
       await exportAsPng(name);
@@ -117,7 +79,7 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
   }, [currentProblem]);
 
   const handleExportSvg = useCallback(async () => {
-    setExportOpen(false);
+    setFileOpen(false);
     const name = currentProblem?.title ?? "design";
     try {
       await exportAsSvg(name);
@@ -128,7 +90,7 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
   }, [currentProblem]);
 
   const handleExportJson = useCallback(() => {
-    setExportOpen(false);
+    setFileOpen(false);
     const name = currentProblem?.title ?? "design";
     const { nodes, edges } = useCanvasStore.getState();
     const { strokes } = usePenStore.getState();
@@ -169,142 +131,43 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
           <PanelLeft className="h-4 w-4" />
         </button>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={assetPath("/logo-mark.svg")} alt="SystemForge" width={20} height={20} className="h-5 w-5" />
-          <span className="hidden font-display text-[15px] font-bold tracking-[-0.02em] text-zinc-50 sm:inline">
-            SystemForge
-          </span>
-        </div>
+        {/* Reference — a toggle. On: the selected problem's model answer.
+            Off: back to your own design. */}
+        <button
+          onClick={onToggleReference}
+          aria-pressed={referenceActive}
+          className={`flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
+            referenceActive
+              ? "bg-cyan-500/15 text-cyan-300"
+              : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100"
+          }`}
+          title={referenceActive ? "Return to your design" : "Show the reference solution"}
+        >
+          <BookOpen className="h-3.5 w-3.5" />
+          Reference
+        </button>
 
         <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
 
-        {/* Problem selector */}
-        <div className="relative min-w-0 flex-shrink">
+        {/* Drawing + viewport tools — pencil, eraser, note, zoom, lock */}
+        <PenToolbar />
+
+        <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
+
+        {/* Practice interview — starts immediately; while running, the button
+            becomes a compact in-bar status: step circle, timer, phase title. */}
+        {interviewMode === "interview" ? (
+          <InterviewIndicator />
+        ) : (
           <button
-            onClick={() => setDropdownOpen(!dropdownOpen)}
-            className="flex min-w-0 items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-zinc-100"
+            onClick={onStartInterview}
+            className="hidden shrink-0 items-center gap-1 rounded-md bg-zinc-800 px-2 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-zinc-100 md:flex"
+            title="Start a guided interview practice"
           >
-            <span className="max-w-[120px] truncate md:max-w-none">
-              {currentProblem?.title ?? "Select Problem"}
-            </span>
-            <ChevronDown className="h-3 w-3 shrink-0 text-zinc-500" />
+            <GraduationCap className="h-3.5 w-3.5" />
+            Practice Interview
           </button>
-
-          {dropdownOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-40"
-                onClick={() => setDropdownOpen(false)}
-              />
-              <div className="absolute left-0 top-full z-50 mt-1 max-h-80 w-56 overflow-y-auto rounded-md border border-zinc-700 bg-zinc-800 py-1 shadow-lg">
-                {/* Create custom problem */}
-                <button
-                  onClick={() => {
-                    setDropdownOpen(false);
-                    onCreateProblem();
-                  }}
-                  className="flex w-full items-center gap-1.5 border-b border-zinc-700 px-3 py-1.5 text-left text-xs font-medium text-violet-400 transition-colors hover:bg-zinc-700"
-                >
-                  <Plus className="h-3 w-3" />
-                  Create Custom Problem
-                </button>
-
-                {/* Custom problems */}
-                {customProblems.map((problem) => (
-                  <button
-                    key={problem.id}
-                    onClick={() => {
-                      setSelectedProblem(problem.id);
-                      setDropdownOpen(false);
-                    }}
-                    className={`flex w-full items-center gap-1.5 px-3 py-1.5 text-left text-xs transition-colors hover:bg-zinc-700 ${
-                      problem.id === selectedProblemId
-                        ? "text-cyan-500"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    <span className="flex-1 truncate">{problem.title}</span>
-                    <span className="shrink-0 rounded bg-violet-500/10 px-1 py-0.5 text-[10px] font-medium text-violet-400">
-                      Custom
-                    </span>
-                  </button>
-                ))}
-
-                {customProblems.length > 0 && (
-                  <div className="my-0.5 h-px bg-zinc-700" />
-                )}
-
-                {/* Predefined problems — selecting one opens its reference as an
-                    editable copy straight away. Custom problems above are not
-                    treated this way: they have no reference solution to open. */}
-                {PROBLEMS.map((problem) => (
-                  <button
-                    key={problem.id}
-                    onClick={() => {
-                      setSelectedProblem(problem.id);
-                      setDropdownOpen(false);
-                      loadReferenceIntoTab(problem);
-                    }}
-                    className={`flex w-full items-center px-3 py-1.5 text-left text-xs transition-colors hover:bg-zinc-700 ${
-                      problem.id === selectedProblemId
-                        ? "text-cyan-500"
-                        : "text-zinc-400 hover:text-zinc-200"
-                    }`}
-                  >
-                    {problem.title}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        {/* The "Reference" button is gone: picking a problem from the dropdown
-            opens its reference automatically. */}
-
-        <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
-
-        <button
-          onClick={addTextNote}
-          className="hidden shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[11px] text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 md:flex"
-          title="Add text note to canvas"
-        >
-          <StickyNote className="h-3 w-3" />
-          Add Note
-        </button>
-
-        <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
-
-        <button
-          onClick={undo}
-          disabled={!canUndo || activeTabReadOnly}
-          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 disabled:pointer-events-none disabled:opacity-40 md:flex"
-          title="Undo (⌘Z)"
-          aria-label="Undo"
-        >
-          <Undo2 className="h-3.5 w-3.5" />
-        </button>
-        <button
-          onClick={redo}
-          disabled={!canRedo || activeTabReadOnly}
-          className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 disabled:pointer-events-none disabled:opacity-40 md:flex"
-          title="Redo (⌘⇧Z)"
-          aria-label="Redo"
-        >
-          <Redo2 className="h-3.5 w-3.5" />
-        </button>
-
-        <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
-
-        <button
-          onClick={onStartInterview}
-          className="hidden shrink-0 items-center gap-1 rounded-md bg-zinc-800 px-2 py-1 text-[11px] font-medium text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-zinc-100 md:flex"
-          title="Start a guided interview practice"
-        >
-          <GraduationCap className="h-3.5 w-3.5" />
-          Practice Interview
-        </button>
+        )}
 
         {/* Mobile-only overflow menu */}
         <div className="relative md:hidden">
@@ -323,13 +186,6 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
                 {/* Design actions. No "load reference" entry: selecting a
                     problem from the dropdown already opens it. */}
                 <button
-                  onClick={() => { setMobileMoreOpen(false); addTextNote(); }}
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-zinc-800"
-                >
-                  <StickyNote className="h-3.5 w-3.5 text-zinc-500" />
-                  Add text note
-                </button>
-                <button
                   onClick={() => { setMobileMoreOpen(false); onStartInterview(); }}
                   className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-zinc-800"
                 >
@@ -339,49 +195,15 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
 
                 <div className="my-1 h-px bg-zinc-800" />
 
-                {/* Region — the desktop selector is hidden below md, so without
-                    this the availability warnings and cost multiplier are
-                    unreachable on a phone. */}
-                <div className="px-3 py-2.5">
-                  <label htmlFor="mobile-region" className="mb-1 block text-[11px] text-zinc-500">
-                    Region
-                  </label>
-                  <select
-                    id="mobile-region"
-                    value={region}
-                    onChange={(e) => setRegion(e.target.value)}
-                    className="w-full rounded-md border border-zinc-700 bg-zinc-800 px-2 py-1.5 text-xs text-zinc-200"
-                  >
-                    {AWS_REGIONS.map((r) => (
-                      <option key={r.code} value={r.code}>
-                        {r.code} — {r.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="my-1 h-px bg-zinc-800" />
-
-                {/* View */}
+                {/* Settings — theme, region, and node details live in the
+                    dedicated settings dialog, reachable here and via the
+                    gear button in the bar itself. */}
                 <button
-                  onClick={toggleNodeDetails}
-                  role="switch"
-                  aria-checked={nodeDetailsVisible}
+                  onClick={() => { setMobileMoreOpen(false); onOpenSettings(); }}
                   className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-zinc-800"
                 >
-                  <Gauge className="h-3.5 w-3.5 text-zinc-500" />
-                  Node details
-                  <span
-                    className={`relative ml-auto h-3.5 w-6 shrink-0 rounded-full transition-colors ${
-                      nodeDetailsVisible ? "bg-cyan-500" : "bg-zinc-700"
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-[left] duration-150 ${
-                        nodeDetailsVisible ? "left-[13px]" : "left-0.5"
-                      }`}
-                    />
-                  </span>
+                  <Settings className="h-3.5 w-3.5 text-zinc-500" />
+                  Settings
                 </button>
 
                 <div className="my-1 h-px bg-zinc-800" />
@@ -429,17 +251,6 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
 
                 <div className="my-1 h-px bg-zinc-800" />
 
-                {/* Support */}
-                <button
-                  onClick={() => { setMobileMoreOpen(false); onOpenSupport(); }}
-                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-zinc-800"
-                >
-                  <Heart className="h-3.5 w-3.5 fill-rose-400/40 text-rose-400" />
-                  Support this project
-                </button>
-
-                <div className="my-1 h-px bg-zinc-800" />
-
                 {/* Danger */}
                 <button
                   onClick={() => { setMobileMoreOpen(false); setClearConfirmOpen(true); }}
@@ -456,77 +267,58 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
 
       {/* Right section */}
       <div className="flex items-center gap-1 md:gap-2">
-        {/* Node details switch — hides per-node qps / utilization / health dot */}
-        <button
-          role="switch"
-          aria-checked={nodeDetailsVisible}
-          onClick={toggleNodeDetails}
-          className="hidden h-7 items-center gap-1.5 rounded-md px-2 text-[11px] text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 md:flex"
-          title="Show QPS, utilization and health indicators on canvas nodes"
-        >
-          <span
-            className={`relative h-3.5 w-6 shrink-0 rounded-full transition-colors ${
-              nodeDetailsVisible ? "bg-cyan-500" : "bg-zinc-700"
-            }`}
-          >
-            <span
-              className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-[left] duration-150 ${
-                nodeDetailsVisible ? "left-[13px]" : "left-0.5"
-              }`}
-            />
-          </span>
-          <span className="hidden lg:inline">Node Details</span>
-        </button>
-
-        <div className="hidden h-4 w-px bg-zinc-800 md:block" />
-
-        <button
-          onClick={onSave}
-          className="hidden h-7 items-center gap-1 rounded-md px-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 md:flex"
-          title="Save design (Ctrl+S)"
-        >
-          <Save className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Save</span>
-        </button>
-        <button
-          onClick={onLoad}
-          className="hidden h-7 items-center gap-1 rounded-md px-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200 md:flex"
-          title="Load design (Ctrl+O)"
-        >
-          <FolderOpen className="h-3.5 w-3.5" />
-          <span className="hidden sm:inline">Load</span>
-        </button>
-
-        <div className="hidden h-4 w-px bg-zinc-800 md:block" />
-
-        {/* Export dropdown — desktop only; mobile goes through overflow menu */}
+        {/* File — save, load, import, and export in one dropdown */}
         <div className="relative hidden md:block">
           <button
-            onClick={() => setExportOpen(!exportOpen)}
+            onClick={() => setFileOpen(!fileOpen)}
             className="flex h-7 items-center gap-1 rounded-md px-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-            title="Export design (Ctrl+E)"
+            title="Save, load, import, and export"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Export</span>
+            <File className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">File</span>
             <ChevronDown className="h-2.5 w-2.5 text-zinc-500" />
           </button>
 
-          {exportOpen && (
+          {fileOpen && (
             <>
               <div
                 className="fixed inset-0 z-40"
-                onClick={() => setExportOpen(false)}
+                onClick={() => setFileOpen(false)}
               />
-              <div className="absolute right-0 top-full z-50 mt-1 w-44 rounded-md border border-zinc-700 bg-zinc-900 py-1 shadow-lg">
+              <div className="absolute right-0 top-full z-50 mt-1 w-48 rounded-md border border-zinc-700 bg-zinc-900 py-1 shadow-lg">
+                <button
+                  onClick={() => { setFileOpen(false); onSave(); }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Save design
+                  <kbd className="ml-auto rounded border border-zinc-700 bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-zinc-500">{"\u2318"}S</kbd>
+                </button>
+                <button
+                  onClick={() => { setFileOpen(false); onLoad(); }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+                >
+                  <FolderOpen className="h-3.5 w-3.5" />
+                  Load design
+                  <kbd className="ml-auto rounded border border-zinc-700 bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-zinc-500">{"\u2318"}O</kbd>
+                </button>
+                <button
+                  onClick={() => { setFileOpen(false); onImport(); }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  Import JSON
+                </button>
+
+                <div className="my-1 h-px bg-zinc-800" />
+
                 <button
                   onClick={handleExportPng}
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
                 >
                   <ImageIcon className="h-3.5 w-3.5" />
                   Export as PNG
-                  <kbd className="ml-auto rounded border border-zinc-700 bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-zinc-500">
-                    {"\u2318"}E
-                  </kbd>
+                  <kbd className="ml-auto rounded border border-zinc-700 bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-zinc-500">{"\u2318"}E</kbd>
                 </button>
                 <button
                   onClick={handleExportSvg}
@@ -586,40 +378,15 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onS
           <span className="hidden sm:inline">Score</span>
         </Button>
 
-        {/* Buy me a coffee — desktop only (mobile has FAB + overflow menu) */}
+        {/* Settings — theme, deployment region, and node details live in the
+            dedicated settings dialog, keeping the bar to the core actions. */}
         <button
-          onClick={onOpenSupport}
-          className="hidden h-7 items-center gap-1.5 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2.5 text-xs font-medium text-cyan-400 transition-colors hover:border-cyan-400/50 hover:bg-cyan-500/15 hover:text-cyan-300 md:flex"
-          title="Buy me a coffee — support the project"
-        >
-          <Coffee className="h-3.5 w-3.5" />
-          <span>Buy me a coffee</span>
-        </button>
-
-        {/* Deployment region — drives availability warnings and scales the cost
-            estimate. Simulation and scoring are unaffected. Mirrored in the
-            mobile overflow menu, since this control is hidden below md. */}
-        <select
-          value={region}
-          onChange={(e) => setRegion(e.target.value)}
-          className="hidden h-7 max-w-[10rem] rounded-md border border-zinc-700 bg-zinc-800 px-2 text-xs text-zinc-300 transition-colors hover:border-zinc-600 hover:text-zinc-100 md:block"
-          title="Deployment region — flags services unavailable there"
-          aria-label="Deployment region"
-        >
-          {AWS_REGIONS.map((r) => (
-            <option key={r.code} value={r.code}>
-              {r.code} — {r.label}
-            </option>
-          ))}
-        </select>
-
-        <button
-          onClick={toggleTheme}
+          onClick={onOpenSettings}
           className="flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
-          title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-          aria-label="Toggle color theme"
+          title="Settings"
+          aria-label="Open settings"
         >
-          {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          <Settings className="h-4 w-4" />
         </button>
 
         <button

@@ -1,3 +1,5 @@
+import type { Concept } from "@/types/component";
+
 export interface TradeoffCard {
   id: string;
   title: string;
@@ -5,6 +7,12 @@ export interface TradeoffCard {
   optionB: { name: string; pros: string[]; cons: string[] };
   whenToChooseA: string;
   whenToChooseB: string;
+  /**
+   * Architectural roles that make this card relevant to a design. The
+   * Trade-offs panel surfaces a card when the design contains a component
+   * filling one of these roles, and names the components that triggered it.
+   */
+  relevantTo: Concept[];
 }
 
 export const TRADEOFF_CARDS: TradeoffCard[] = [
@@ -41,6 +49,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "When you need complex queries, transactions, or strong consistency (payments, inventory, user accounts).",
     whenToChooseB: "When you need massive scale, flexible schema, or high write throughput (social feeds, IoT data, session stores).",
+  relevantTo: ["sql-db", "nosql-db"],
+
   },
   {
     id: "push-vs-pull",
@@ -73,6 +83,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For most users with moderate follower counts where read latency matters most.",
     whenToChooseB: "For celebrity/high-follower accounts, or when write simplicity is more important than read speed.",
+  relevantTo: ["message-queue", "pub-sub", "notification-service", "websocket-server"],
+
   },
   {
     id: "sync-vs-async",
@@ -108,6 +120,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "When you need immediate responses and simple request-response flows (API gateway to service, user-facing reads).",
     whenToChooseB: "For fire-and-forget tasks, cross-service events, or when you need to decouple producers from consumers (notifications, analytics, order processing).",
+  relevantTo: ["message-queue", "stream-processor", "pub-sub", "task-scheduler"],
+
   },
   {
     id: "strong-vs-eventual",
@@ -141,6 +155,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For financial transactions, inventory counts, or anywhere correctness is non-negotiable.",
     whenToChooseB: "For social feeds, analytics, caches, or anywhere slight staleness is acceptable for better performance.",
+  relevantTo: ["sql-db", "nosql-db", "cache"],
+
   },
   {
     id: "monolith-vs-microservices",
@@ -177,6 +193,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For early-stage products, small teams, or when the domain is not yet well understood.",
     whenToChooseB: "For large organizations with clear domain boundaries, independent scaling needs, and dedicated platform teams.",
+  relevantTo: ["app-server", "service-mesh", "service-discovery"],
+
   },
   {
     id: "rest-vs-grpc",
@@ -213,6 +231,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For public APIs, browser clients, or when developer experience and debuggability matter most.",
     whenToChooseB: "For internal service-to-service communication where performance, streaming, and strict contracts matter.",
+  relevantTo: ["app-server", "api-gateway"],
+
   },
   {
     id: "cache-aside-vs-write-through",
@@ -245,6 +265,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For read-heavy workloads where some staleness is acceptable and you want to minimize cache size.",
     whenToChooseB: "When data freshness is critical and the write volume is manageable.",
+  relevantTo: ["cache"],
+
   },
   {
     id: "vertical-vs-horizontal",
@@ -281,6 +303,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For early-stage systems, databases that are hard to shard, or when simplicity outweighs scale needs.",
     whenToChooseB: "When you need fault tolerance, unlimited growth, or when individual machines cannot handle the load.",
+  relevantTo: ["app-server", "load-balancer", "sql-db"],
+
   },
   {
     id: "polling-vs-websocket",
@@ -316,6 +340,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For infrequent updates, simple dashboards, or when infrastructure does not support persistent connections.",
     whenToChooseB: "For chat, live feeds, collaborative editing, gaming, or any feature needing sub-second updates.",
+  relevantTo: ["websocket-server"],
+
   },
   {
     id: "single-vs-multi-leader",
@@ -348,6 +374,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "When strong consistency is required and most users are in one region.",
     whenToChooseB: "For geo-distributed systems where write latency matters and you can handle conflict resolution (collaborative docs, multi-region apps).",
+  relevantTo: ["sql-db", "nosql-db"],
+
   },
   {
     id: "hash-vs-range-partitioning",
@@ -380,6 +408,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For key-value lookups where even distribution matters (user IDs, session tokens, URL shortener).",
     whenToChooseB: "When range scans are common (time-series data, alphabetical listings, log analysis).",
+  relevantTo: ["nosql-db", "cache", "sql-db"],
+
   },
   {
     id: "cdn-push-vs-pull",
@@ -412,6 +442,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For critical content that must always be fast (homepage assets, popular videos, app bundles).",
     whenToChooseB: "For long-tail content where most items are rarely accessed (user profile images, old blog posts).",
+  relevantTo: ["cdn", "object-storage"],
+
   },
   {
     id: "token-bucket-vs-sliding-window",
@@ -445,6 +477,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "When you want to allow short bursts while enforcing average rate (API gateways, general rate limiting).",
     whenToChooseB: "When strict per-window accuracy matters and you cannot tolerate boundary bursts (financial APIs, security-sensitive endpoints).",
+  relevantTo: ["api-gateway", "rate-limiter"],
+
   },
   {
     id: "at-least-once-vs-exactly-once",
@@ -479,6 +513,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For most messaging — accept duplicates and design idempotent consumers (notifications, analytics events, log processing).",
     whenToChooseB: "For stream pipelines where duplicated results corrupt state (payments ledgers, counters, Kafka Streams apps) — knowing it dedupes processing, not delivery.",
+  relevantTo: ["message-queue", "stream-processor", "pub-sub"],
+
   },
   {
     id: "optimistic-vs-pessimistic-locking",
@@ -512,6 +548,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "When conflicts are rare and throughput matters — version columns or CAS on user profiles, documents, low-contention rows.",
     whenToChooseB: "When many writers fight over the same rows and retries would storm (ticket/seat booking, inventory decrement on a hot SKU).",
+  relevantTo: ["sql-db", "distributed-lock", "sharded-counter"],
+
   },
   {
     id: "sse-vs-websocket",
@@ -545,6 +583,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For one-way streams — notifications, live feeds, progress updates, LLM token streaming. (Long-polling remains the lowest-common-denominator fallback: an HTTP request held open per message — simple, works everywhere, highest overhead.)",
     whenToChooseB: "For bidirectional, low-latency interaction — chat, multiplayer games, collaborative editing.",
+  relevantTo: ["websocket-server"],
+
   },
   {
     id: "kafka-vs-rabbitmq",
@@ -578,6 +618,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For event streaming, analytics pipelines, event sourcing, or when multiple independent consumers need the same data with replay.",
     whenToChooseB: "For task/work queues, complex routing rules, or per-message guarantees (job dispatch, RPC-style messaging, retry with dead-lettering).",
+  relevantTo: ["message-queue", "pub-sub", "stream-processor"],
+
   },
   {
     id: "jwt-vs-session-tokens",
@@ -611,6 +653,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For microservices and cross-domain APIs — keep JWTs short-lived and pair with refresh tokens to limit the revocation gap.",
     whenToChooseB: "For classic web apps needing instant logout, ban, or session management — typically backed by Redis.",
+  relevantTo: ["auth-service", "api-gateway"],
+
   },
   {
     id: "normalization-vs-denormalization",
@@ -644,6 +688,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For OLTP relational cores where correctness and write integrity dominate (orders, accounts, inventory).",
     whenToChooseB: "For read-heavy views (feeds, product pages, NoSQL aggregates) — and note most mature systems do both: a normalized source of truth plus denormalized read models or materialized views (CQRS).",
+  relevantTo: ["sql-db", "nosql-db", "search"],
+
   },
   {
     id: "batch-vs-stream-processing",
@@ -677,6 +723,8 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For reports, ML training, billing runs — anywhere hours of latency is fine and reprocessability matters.",
     whenToChooseB: "For fraud detection, live dashboards, alerting — anywhere seconds matter. (Lambda architecture runs both layers; Kappa simplifies to stream-only with replay.)",
+  relevantTo: ["stream-processor", "message-queue", "timeseries-db"],
+
   },
   {
     id: "active-active-vs-active-passive",
@@ -710,5 +758,7 @@ export const TRADEOFF_CARDS: TradeoffCard[] = [
     },
     whenToChooseA: "For global, latency-sensitive products that can resolve or avoid write conflicts (DynamoDB global tables, CRDT-based or region-pinned designs).",
     whenToChooseB: "For systems where consistency is paramount and an RTO of minutes is acceptable (classic primary/DR Postgres setups).",
+  relevantTo: ["load-balancer", "dns", "sql-db", "nosql-db", "cache"],
+
   },
 ];

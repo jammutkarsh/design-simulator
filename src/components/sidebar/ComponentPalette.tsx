@@ -13,6 +13,7 @@ import {
   COMPONENT_CATEGORIES,
   CATEGORY_STYLE,
 } from "@/data/components";
+import { componentMatchesQuery } from "@/data/searchAliases";
 import { getComponentById } from "@/data/componentLookup";
 import { awsIconUrl } from "@/lib/awsIcon";
 import { CONCEPT_LIBRARY } from "@/data/conceptLibrary";
@@ -108,14 +109,9 @@ export function ComponentPalette({ onCreateCustomComponent, onComponentAdded }: 
 
   const query = search.toLowerCase().trim();
 
-  // Search matches the AWS name, the full product name, and the generic
-  // concept alias — so "cache" finds ElastiCache and "nosql" finds DynamoDB.
-  const matches = (c: SystemComponent) =>
-    query === "" ||
-    c.label.toLowerCase().includes(query) ||
-    c.description.toLowerCase().includes(query) ||
-    (c.awsService?.toLowerCase().includes(query) ?? false) ||
-    (c.concept?.toLowerCase().includes(query) ?? false);
+  // Search matches the AWS name, the full product name, the generic concept,
+  // and common names — "dns" finds Route 53, "redis" finds ElastiCache.
+  const matches = (c: SystemComponent) => componentMatchesQuery(c, query);
 
   const totalMatches = query
     ? allComponents.filter(matches).length
@@ -145,14 +141,18 @@ export function ComponentPalette({ onCreateCustomComponent, onComponentAdded }: 
         {query && (
           <p className="mt-1.5 text-[11px] text-zinc-400">
             {totalMatches === 0
-              ? "No matches"
+              ? onCreateCustomComponent
+                ? "No matches — create it as a custom component below"
+                : "No matches"
               : `${totalMatches} component${totalMatches === 1 ? "" : "s"} match "${search}"`}
           </p>
         )}
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
       <div className="space-y-4 p-3">
-        {onCreateCustomComponent && (
+        {/* Create custom component — only offered when a search found nothing,
+            i.e. when the thing the user needs does not exist in the catalog. */}
+        {onCreateCustomComponent && query !== "" && totalMatches === 0 && (
           <button
             onClick={onCreateCustomComponent}
             className="group flex w-full items-center gap-2 rounded-md border border-dashed border-zinc-700 bg-zinc-800/40 px-2.5 py-2 text-xs text-zinc-300 transition-colors hover:border-cyan-500/50 hover:bg-zinc-800 hover:text-cyan-300"

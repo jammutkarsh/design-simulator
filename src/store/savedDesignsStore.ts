@@ -26,6 +26,8 @@ export interface SerializedComponentData {
    * mode as dropping `SerializedEdge.data`.
    */
   config?: Record<string, string | number | boolean>;
+  /** Reference rationale — see ComponentNodeData.why. Must survive save/load. */
+  why?: string;
 }
 
 export interface SerializedTextData {
@@ -106,6 +108,7 @@ export function serializeNodes(
         latencyMs: n.data.latencyMs,
         scalable: n.data.scalable,
         config: n.data.config,
+        why: typeof n.data.why === "string" ? n.data.why : undefined,
       } as SerializedComponentData,
     };
   });
@@ -227,6 +230,7 @@ function normalizeImportedDesign(parsed: unknown):
           maxQPS: num(d.maxQPS, 1000),
           latencyMs: num(d.latencyMs, 10),
           scalable: d.scalable !== false,
+          why: typeof d.why === "string" ? d.why : undefined,
         },
       });
     }

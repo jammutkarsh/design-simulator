@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { ChevronDown, ChevronRight, Star } from "lucide-react";
 import { LEARNING_PATH, PROBLEM_CONCEPTS } from "@/data/learningPath";
 import { PROBLEMS } from "@/data/problems";
+import { loadReferenceIntoTab } from "@/lib/loadReference";
 import { useAppStore } from "@/store/appStore";
 
 const STORAGE_KEY = "sds-completed-problems";
@@ -154,8 +155,16 @@ export function LearningPath() {
                         key={pid}
                         role="button"
                         tabIndex={0}
-                        onClick={() => setSelectedProblem(pid)}
-                        onKeyDown={(e) => { if (e.key === "Enter") setSelectedProblem(pid); }}
+                        onClick={() => {
+                          setSelectedProblem(pid);
+                          loadReferenceIntoTab(problem);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            setSelectedProblem(pid);
+                            loadReferenceIntoTab(problem);
+                          }
+                        }}
                         className={`flex w-full cursor-pointer flex-col gap-1 rounded-md border px-2.5 py-2 text-left transition-colors ${
                           isSelected
                             ? "border-cyan-500/50 bg-cyan-500/10"

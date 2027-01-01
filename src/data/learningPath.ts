@@ -8,7 +8,15 @@ export const LEARNING_PATH: LearningTier[] = [
   {
     name: "Foundations",
     description: "Master the basic building blocks",
-    problemIds: ["url-shortener", "rate-limiter", "parking-lot"],
+    problemIds: [
+      "url-shortener",
+      "rate-limiter",
+      "parking-lot",
+      "leaderboard",
+      "webhook-delivery",
+      "thumbnail-service",
+      "pastebin",
+    ],
   },
   {
     name: "Intermediate",
@@ -83,6 +91,26 @@ export const PROBLEM_CONCEPTS: ConceptPrerequisite[] = [
     problemId: "parking-lot",
     concepts: ["object-modeling", "state-management", "concurrency"],
     prerequisites: [],
+  },
+  {
+    problemId: "leaderboard",
+    concepts: ["sorted-set", "ranking", "hot-key"],
+    prerequisites: ["caching", "read-heavy-design"],
+  },
+  {
+    problemId: "webhook-delivery",
+    concepts: ["retry-policy", "dead-letter-queue", "idempotency"],
+    prerequisites: ["rate-limiting"],
+  },
+  {
+    problemId: "thumbnail-service",
+    concepts: ["event-driven", "async-image-processing", "edge-caching"],
+    prerequisites: ["caching"],
+  },
+  {
+    problemId: "pastebin",
+    concepts: ["content-hashing", "deduplication", "expiring-data"],
+    prerequisites: ["caching", "hashing"],
   },
   {
     problemId: "notification-system",

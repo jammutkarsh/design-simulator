@@ -19,6 +19,16 @@ describe("node serialization", () => {
     expect(data.maxQPS).toBe(40000);
   });
 
+  it("carries the reference why note through save/load", () => {
+    const node = { ...testNode("a", "ec2"), data: { ...testNode("a", "ec2").data, why: "Absorbs read traffic." } };
+    const [out] = serializeNodes([node]);
+    const data = out.data as SerializedComponentData;
+    expect(data.why).toBe("Absorbs read traffic.");
+    // upgradeNodeData spreads extras, so the note survives the restore path.
+    const restored = upgradeNodeData(data) as SerializedComponentData & { why?: string };
+    expect(restored.why).toBe("Absorbs read traffic.");
+  });
+
   it("round-trips through upgradeNodeData without losing derived capacity", () => {
     const node = testNode("a", "ec2", { replicas: 3, config: { size: "m5.4xlarge" } });
     const [out] = serializeNodes([node]);

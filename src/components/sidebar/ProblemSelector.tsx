@@ -3,7 +3,8 @@
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
 import { Plus, X } from "lucide-react";
-import { PROBLEMS } from "@/data/problems";
+import { PROBLEMS, sortedProblems } from "@/data/problems";
+import { loadReferenceIntoTab } from "@/lib/loadReference";
 import { useAppStore } from "@/store/appStore";
 import { useCustomProblemsStore } from "@/store/customProblemsStore";
 
@@ -123,11 +124,16 @@ export function ProblemSelector({ onCreateProblem }: ProblemSelectorProps) {
           <div className="!my-2 h-px bg-zinc-800" />
         )}
 
-        {/* Predefined problems */}
-        {PROBLEMS.map((problem) => (
+        {/* Predefined problems — level first, then alphabetical; selecting one
+            opens its reference as an editable copy in its own tab (same as
+            the top-bar Reference toggle). */}
+        {sortedProblems(PROBLEMS).map((problem) => (
           <button
             key={problem.id}
-            onClick={() => setSelectedProblem(problem.id)}
+            onClick={() => {
+              setSelectedProblem(problem.id);
+              loadReferenceIntoTab(problem);
+            }}
             aria-pressed={problem.id === selectedProblemId}
             className={`flex w-full flex-col gap-1.5 rounded-md px-2.5 py-2 text-left transition-colors ${
               problem.id === selectedProblemId

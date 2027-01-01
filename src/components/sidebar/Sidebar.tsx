@@ -1,6 +1,7 @@
 "use client";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { ComponentPalette } from "./ComponentPalette";
 import { ProblemSelector } from "./ProblemSelector";
 import { LearningPath } from "./LearningPath";
@@ -15,7 +16,15 @@ interface SidebarProps {
   variant?: "desktop" | "mobile";
 }
 
-function SidebarTabs({
+type LeftSection = "components" | "problems" | "learn";
+
+const SECTION_LABELS: Record<LeftSection, string> = {
+  components: "Components",
+  problems: "Problems",
+  learn: "Learning Path",
+};
+
+function SidebarSections({
   onCreateProblem,
   onCreateCustomComponent,
   onComponentAdded,
@@ -26,44 +35,56 @@ function SidebarTabs({
 }) {
   const activeLeftTab = useAppStore((s) => s.activeLeftTab);
   const setActiveLeftTab = useAppStore((s) => s.setActiveLeftTab);
+  const [open, setOpen] = useState(false);
+
   return (
-    <Tabs value={activeLeftTab} onValueChange={(v) => setActiveLeftTab(v as typeof activeLeftTab)} className="flex flex-1 flex-col min-h-0">
-      <TabsList className="mx-2 mt-2 h-9 w-auto shrink-0 bg-zinc-800">
-        <TabsTrigger
-          value="components"
-          className="h-7 px-3 text-xs data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100"
+    <div className="flex flex-1 flex-col min-h-0">
+      {/* Section picker — one dropdown instead of three tabs, so the panel
+          stays minimal and the current section is always visible. */}
+      <div className="relative mx-2 mt-2 shrink-0">
+        <button
+          onClick={() => setOpen(!open)}
+          className="flex w-full items-center justify-between rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-zinc-100"
         >
-          Components
-        </TabsTrigger>
-        <TabsTrigger
-          value="problems"
-          className="h-7 px-3 text-xs data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100"
-        >
-          Problems
-        </TabsTrigger>
-        <TabsTrigger
-          value="learn"
-          className="h-7 px-3 text-xs data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100"
-        >
-          Learn
-        </TabsTrigger>
-      </TabsList>
+          <span>{SECTION_LABELS[activeLeftTab]}</span>
+          <ChevronDown className="h-3 w-3 text-zinc-500" />
+        </button>
+        {open && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+            <div className="absolute left-0 top-full z-50 mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 py-1 shadow-lg">
+              {(Object.keys(SECTION_LABELS) as LeftSection[]).map((section) => (
+                <button
+                  key={section}
+                  onClick={() => {
+                    setActiveLeftTab(section);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center px-3 py-1.5 text-left text-xs transition-colors hover:bg-zinc-800 ${
+                    section === activeLeftTab
+                      ? "text-cyan-500"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {SECTION_LABELS[section]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
 
-      <TabsContent value="components" className="mt-0 flex-1 min-h-0 overflow-hidden">
-        <ComponentPalette
-          onCreateCustomComponent={onCreateCustomComponent}
-          onComponentAdded={onComponentAdded}
-        />
-      </TabsContent>
-
-      <TabsContent value="problems" className="mt-0 flex-1 min-h-0 overflow-hidden">
-        <ProblemSelector onCreateProblem={onCreateProblem} />
-      </TabsContent>
-
-      <TabsContent value="learn" className="mt-0 flex-1 min-h-0 overflow-hidden">
-        <LearningPath />
-      </TabsContent>
-    </Tabs>
+      <div className="mt-2 flex-1 min-h-0 overflow-hidden">
+        {activeLeftTab === "components" && (
+          <ComponentPalette
+            onCreateCustomComponent={onCreateCustomComponent}
+            onComponentAdded={onComponentAdded}
+          />
+        )}
+        {activeLeftTab === "problems" && <ProblemSelector onCreateProblem={onCreateProblem} />}
+        {activeLeftTab === "learn" && <LearningPath />}
+      </div>
+    </div>
   );
 }
 
@@ -77,7 +98,7 @@ export function Sidebar({
   if (variant === "mobile") {
     return (
       <div className="flex h-full w-full flex-col bg-zinc-900">
-        <SidebarTabs
+        <SidebarSections
           onCreateProblem={onCreateProblem}
           onCreateCustomComponent={onCreateCustomComponent}
           onComponentAdded={onComponentAdded}
@@ -95,7 +116,7 @@ export function Sidebar({
       inert={!open || undefined}
     >
       <div className="flex w-[280px] flex-1 flex-col min-h-0">
-        <SidebarTabs
+        <SidebarSections
           onCreateProblem={onCreateProblem}
           onCreateCustomComponent={onCreateCustomComponent}
         />

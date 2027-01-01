@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { X, Trash2, Download, Upload } from "lucide-react";
 import {
   useSavedDesignsStore,
@@ -13,6 +13,11 @@ import { ConfirmDialog } from "./ConfirmDialog";
 interface LoadDialogProps {
   open: boolean;
   onClose: () => void;
+  /**
+   * Open straight into the file picker (the top-bar File dropdown's
+   * "Import JSON" entry) instead of the saved-designs list.
+   */
+  importOnOpen?: boolean;
 }
 
 function formatDate(iso: string): string {
@@ -87,7 +92,7 @@ function DesignRow({
   );
 }
 
-export function LoadDialog({ open, onClose }: LoadDialogProps) {
+export function LoadDialog({ open, onClose, importOnOpen = false }: LoadDialogProps) {
   const designs = useSavedDesignsStore((s) => s.designs);
   const loadDesign = useSavedDesignsStore((s) => s.loadDesign);
   const deleteDesign = useSavedDesignsStore((s) => s.deleteDesign);
@@ -95,6 +100,14 @@ export function LoadDialog({ open, onClose }: LoadDialogProps) {
   const importDesign = useSavedDesignsStore((s) => s.importDesign);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingDelete, setPendingDelete] = useState<SavedDesign | null>(null);
+
+  // Trigger the file picker as soon as the dialog mounts in import mode.
+  useEffect(() => {
+    if (open && importOnOpen) {
+      const t = setTimeout(() => fileInputRef.current?.click(), 60);
+      return () => clearTimeout(t);
+    }
+  }, [open, importOnOpen]);
 
   const handleExport = (id: string, name: string) => {
     const json = exportDesign(id);

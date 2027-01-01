@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { ReactFlowProvider, type Node } from "@xyflow/react";
 import { X } from "lucide-react";
 import { TopBar } from "./top-bar";
-import { SupportFAB } from "./SupportFAB";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { RightPanel } from "@/components/panel/RightPanel";
 import { DesignCanvas } from "@/components/canvas/DesignCanvas";
@@ -18,12 +17,11 @@ import { loadReferenceIntoTab } from "@/lib/loadReference";
 import { Toast } from "@/components/ui/Toast";
 import { SaveDialog } from "@/components/dialogs/SaveDialog";
 import { LoadDialog } from "@/components/dialogs/LoadDialog";
-import { InterviewBar } from "@/components/interview/InterviewBar";
-import { InterviewStartDialog } from "@/components/interview/InterviewStartDialog";
 import { CreateProblemDialog } from "@/components/dialogs/CreateProblemDialog";
 import { CreateComponentDialog } from "@/components/dialogs/CreateComponentDialog";
-import { SupportDialog } from "@/components/dialogs/SupportDialog";
+import { SettingsDialog } from "@/components/dialogs/SettingsDialog";
 import { useInterviewStore } from "@/store/interviewStore";
+import { useAiMentorStore } from "@/store/aiMentorStore";
 import { useIsMobile } from "@/hooks/useBreakpoint";
 import { CommandPalette } from "@/components/CommandPalette";
 import { HowItWorksDialog } from "@/components/dialogs/HowItWorksDialog";
@@ -43,10 +41,10 @@ export function AppShell() {
 
   const [saveDialogOpen, setSaveDialogOpen] = useState(false);
   const [loadDialogOpen, setLoadDialogOpen] = useState(false);
-  const [interviewDialogOpen, setInterviewDialogOpen] = useState(false);
+  const [loadDialogImport, setLoadDialogImport] = useState(false);
   const [createProblemDialogOpen, setCreateProblemDialogOpen] = useState(false);
   const [createComponentDialogOpen, setCreateComponentDialogOpen] = useState(false);
-  const [supportDialogOpen, setSupportDialogOpen] = useState(false);
+  const [settingsDialogOpen, setSettingsDialogOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
@@ -59,22 +57,6 @@ export function AppShell() {
     rehydrateAllStores();
   }, []);
 
-  // Auto-open support dialog when URL has ?support=1 (used by the README link)
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get("support") === "1") {
-      // Reading the URL (external system) once on mount — a lazy initializer
-      // would cause an SSR hydration mismatch, so the effect is intentional.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSupportDialogOpen(true);
-      params.delete("support");
-      const q = params.toString();
-      const next = window.location.pathname + (q ? `?${q}` : "") + window.location.hash;
-      window.history.replaceState({}, "", next);
-    }
-  }, []);
-  const interviewMode = useInterviewStore((s) => s.mode);
   const timerRunning = useInterviewStore((s) => s.timerRunning);
   const tickTimer = useInterviewStore((s) => s.tickTimer);
 
@@ -107,7 +89,14 @@ export function AppShell() {
   }, []);
 
   const handleSave = useCallback(() => setSaveDialogOpen(true), []);
-  const handleLoad = useCallback(() => setLoadDialogOpen(true), []);
+  const handleLoad = useCallback(() => {
+    setLoadDialogImport(false);
+    setLoadDialogOpen(true);
+  }, []);
+  const handleImport = useCallback(() => {
+    setLoadDialogImport(true);
+    setLoadDialogOpen(true);
+  }, []);
   const handleSimulate = useCallback(() => {
     const { nodes, edges } = useCanvasStore.getState();
     const { config } = useSimulationStore.getState();
@@ -190,6 +179,46 @@ export function AppShell() {
     loadReferenceIntoTab(problem);
   }, [handlePickProblem]);
 
+  // The top-bar Reference button is a toggle: on shows the selected problem's
+  // reference, off returns to the user's own design. Users design one system
+  // at a time, so the working canvas is always "my-design".
+  const handleToggleReference = useCallback(() => {
+    const store = useCanvasStore.getState();
+    if (store.activeTabId?.startsWith("ref-")) {
+      store.switchTab("my-design");
+      useAppStore.getState().showToast("Back to your design", "info");
+    } else {
+      handleLoadReference();
+    }
+  }, [handleLoadReference]);
+
+  // "Ask AI" (command palette): open the mentor panel and auto-send the
+  // current design for a nudge. The one-shot store flag survives the panel
+  // being unmounted, so it fires regardless of mount timing.
+  const handleAskAI = useCallback(() => {
+    const app = useAppStore.getState();
+    if (isMobile) {
+      setMobileRightOpen(true);
+    } else if (!app.rightPanelOpen) {
+      app.toggleRightPanel();
+    }
+    app.setActiveRightTab("ai-mentor");
+    useAiMentorStore.getState().requestAutoReview();
+  }, [isMobile]);
+
+  // Practice interview starts immediately — no setup dialog. The user clicked
+  // the button, so they want practice mode: start the timer and surface the
+  // phase guide in the right panel.
+  const handleStartInterview = useCallback(() => {
+    useInterviewStore.getState().startInterview();
+    const app = useAppStore.getState();
+    if (isMobile) {
+      setMobileRightOpen(true);
+    } else if (!app.rightPanelOpen) {
+      app.toggleRightPanel();
+    }
+  }, [isMobile]);
+
   // Keyboard shortcuts
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -222,25 +251,6 @@ export function AppShell() {
         return;
       }
 
-      // Undo / Redo — Cmd/Ctrl+Z, redo via Shift+Z or Ctrl+Y. Disabled on read-only tabs.
-      if (key === "z" && (e.metaKey || e.ctrlKey)) {
-        const { tabs, activeTabId, undo, redo } = useCanvasStore.getState();
-        const isReadOnlyTab = tabs.find((t) => t.id === activeTabId)?.readOnly === true;
-        if (!isReadOnlyTab) {
-          e.preventDefault();
-          if (e.shiftKey) redo();
-          else undo();
-        }
-      }
-      if (key === "y" && (e.metaKey || e.ctrlKey)) {
-        const { tabs, activeTabId, redo } = useCanvasStore.getState();
-        const isReadOnlyTab = tabs.find((t) => t.id === activeTabId)?.readOnly === true;
-        if (!isReadOnlyTab) {
-          e.preventDefault();
-          redo();
-        }
-      }
-
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         handleSimulate();
@@ -258,7 +268,7 @@ export function AppShell() {
 
       if (key === "o" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        setLoadDialogOpen(true);
+        handleLoad();
       }
 
       if (e.key === "Escape") {
@@ -274,7 +284,7 @@ export function AppShell() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleSimulate, handleScore, mobileSidebarOpen, mobileRightOpen]);
+  }, [handleSimulate, handleScore, handleLoad, mobileSidebarOpen, mobileRightOpen]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -287,16 +297,16 @@ export function AppShell() {
   return (
     <ReactFlowProvider>
       <div className="flex h-full flex-col">
-        {interviewMode === "interview" && <InterviewBar />}
         <TopBar
           onSimulate={handleSimulate}
           onScore={handleScore}
           onClearCanvas={handleClearCanvas}
           onSave={handleSave}
           onLoad={handleLoad}
-          onStartInterview={() => setInterviewDialogOpen(true)}
-          onCreateProblem={() => setCreateProblemDialogOpen(true)}
-          onOpenSupport={() => setSupportDialogOpen(true)}
+          onImport={handleImport}
+          onToggleReference={handleToggleReference}
+          onStartInterview={handleStartInterview}
+          onOpenSettings={() => setSettingsDialogOpen(true)}
           onToggleLeft={handleToggleLeft}
           onToggleRight={handleToggleRight}
         />
@@ -310,12 +320,7 @@ export function AppShell() {
             variant="desktop"
           />
 
-          <DesignCanvas
-            onPickProblem={handlePickProblem}
-            onLoadReference={handleLoadReference}
-            onStartInterview={() => setInterviewDialogOpen(true)}
-            onShowGuide={() => setHowItWorksOpen(true)}
-          />
+          <DesignCanvas />
 
           {/* Desktop inline right panel (hidden on mobile) */}
           <RightPanel open={rightPanelOpen} onSimulate={handleSimulate} variant="desktop" />
@@ -399,19 +404,17 @@ export function AppShell() {
           )}
         </div>
 
-        <SupportFAB
-          onClick={() => setSupportDialogOpen(true)}
-          hidden={mobileSidebarOpen || mobileRightOpen}
-        />
-
         <Toast />
 
         <SaveDialog open={saveDialogOpen} onClose={() => setSaveDialogOpen(false)} />
-        <LoadDialog open={loadDialogOpen} onClose={() => setLoadDialogOpen(false)} />
-        <InterviewStartDialog open={interviewDialogOpen} onClose={() => setInterviewDialogOpen(false)} />
+        <LoadDialog
+          open={loadDialogOpen}
+          importOnOpen={loadDialogImport}
+          onClose={() => setLoadDialogOpen(false)}
+        />
         <CreateProblemDialog open={createProblemDialogOpen} onClose={() => setCreateProblemDialogOpen(false)} />
         <CreateComponentDialog open={createComponentDialogOpen} onClose={() => setCreateComponentDialogOpen(false)} />
-        <SupportDialog open={supportDialogOpen} onClose={() => setSupportDialogOpen(false)} />
+        <SettingsDialog open={settingsDialogOpen} onClose={() => setSettingsDialogOpen(false)} />
         <CommandPalette
           key={commandOpen ? "cmd-open" : "cmd-closed"}
           open={commandOpen}
@@ -421,10 +424,11 @@ export function AppShell() {
             onScore: handleScore,
             onSave: handleSave,
             onLoad: handleLoad,
-            onStartInterview: () => setInterviewDialogOpen(true),
+            onStartInterview: handleStartInterview,
             onLoadReference: handleLoadReference,
             onClear: handleClearCanvas,
-            onOpenSupport: () => setSupportDialogOpen(true),
+            onOpenSettings: () => setSettingsDialogOpen(true),
+            onAskAI: handleAskAI,
             onShowGuide: () => setHowItWorksOpen(true),
           }}
         />

@@ -27,6 +27,12 @@ export interface ComponentNodeData {
   scalable: boolean;
   /** Per-service configuration; see serviceConfig.ts. Absent means defaults. */
   config?: Record<string, string | number | boolean>;
+  /**
+   * Reference solutions carry a one-line rationale per node — why the model
+   * answer includes this component. Loaded from `ReferenceSolution.nodes[].why`
+   * and shown in the Props tab. Survives save/load like `config`.
+   */
+  why?: string;
   utilization?: number;
   status?: string;
   isBottleneck?: boolean;

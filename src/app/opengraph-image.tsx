@@ -53,7 +53,7 @@ export default function OpengraphImage() {
             Simulate. Get scored.
           </div>
           <div style={{ fontSize: "30px", color: "#a1a1aa", marginTop: "8px" }}>
-            The open-source system design interview simulator · 35 problems
+            The open-source system design interview simulator · 39 problems
           </div>
         </div>
 

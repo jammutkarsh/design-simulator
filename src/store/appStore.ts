@@ -23,8 +23,10 @@ interface AppState {
   rightPanelOpen: boolean;
   /** Show per-node runtime detail (qps, utilization bar, health dot) on canvas nodes. */
   nodeDetailsVisible: boolean;
+  /** Lock the canvas viewport: no pan, zoom, drag, or selection changes. */
+  canvasLocked: boolean;
   activeLeftTab: "components" | "problems" | "learn";
-  activeRightTab: "properties" | "simulation" | "score" | "capacity" | "cost" | "tradeoffs";
+  activeRightTab: "properties" | "simulation" | "score" | "capacity" | "cost" | "tradeoffs" | "ai-mentor";
   toast: ToastData | null;
   /**
    * Deployment region. Drives availability warnings in the palette and on
@@ -41,6 +43,7 @@ interface AppState {
   toggleRightPanel: () => void;
   toggleNodeDetails: () => void;
   setNodeDetailsVisible: (visible: boolean) => void;
+  toggleCanvasLock: () => void;
   setLeftSidebarOpen: (open: boolean) => void;
   setActiveLeftTab: (tab: AppState["activeLeftTab"]) => void;
   setActiveRightTab: (tab: AppState["activeRightTab"]) => void;
@@ -60,6 +63,7 @@ export const useAppStore = create<AppState>()(
       leftSidebarOpen: false,
       rightPanelOpen: true,
       nodeDetailsVisible: false,
+      canvasLocked: false,
       activeLeftTab: "components",
       activeRightTab: "properties",
       toast: null,
@@ -83,6 +87,7 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ rightPanelOpen: !s.rightPanelOpen })),
       toggleNodeDetails: () =>
         set((s) => ({ nodeDetailsVisible: !s.nodeDetailsVisible })),
+      toggleCanvasLock: () => set((s) => ({ canvasLocked: !s.canvasLocked })),
       setNodeDetailsVisible: (visible) => set({ nodeDetailsVisible: visible }),
       setLeftSidebarOpen: (open) => set({ leftSidebarOpen: open }),
       setActiveLeftTab: (tab) => set({ activeLeftTab: tab }),
@@ -115,6 +120,9 @@ export const useAppStore = create<AppState>()(
         theme: state.theme,
         nodeDetailsVisible: state.nodeDetailsVisible,
         region: state.region,
+        // Persisted so picking a problem or learning-path entry never dumps
+        // the user back on the Components section after a reload.
+        activeLeftTab: state.activeLeftTab,
       }),
       // Apply the persisted theme to <html> as soon as the store rehydrates.
       onRehydrateStorage: () => (state) => {

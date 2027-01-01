@@ -24,7 +24,7 @@ Build real architectures on a canvas · simulate production traffic · get score
 
 <br/>
 
-[**Quick Start**](#-quick-start) · [**Features**](#-features) · [**35 Problems**](#-35-design-problems) · [**Tech Stack**](#-tech-stack) · [**Contributing**](#-contributing)
+[**Quick Start**](#-quick-start) · [**Features**](#-features) · [**39 Problems**](#-39-design-problems) · [**Tech Stack**](#-tech-stack) · [**Contributing**](#-contributing)
 
 </div>
 
@@ -55,7 +55,7 @@ It runs entirely in your browser. No account, no backend, no data leaves your ma
   - [Concept Library & Trade-off Cards](#concept-library--trade-off-cards)
   - [Learning Path](#learning-path)
   - [Mobile & Tablet](#mobile--tablet)
-- [35 Design Problems](#-35-design-problems)
+- [39 Design Problems](#-39-design-problems)
 - [How the Simulation Works](#-how-the-simulation-works)
 - [Quick Start](#-quick-start)
 - [Keyboard Shortcuts](#keyboard-shortcuts)
@@ -64,7 +64,6 @@ It runs entirely in your browser. No account, no backend, no data leaves your ma
 - [Tech Stack](#-tech-stack)
 - [Project Structure](#project-structure)
 - [Contributing](#-contributing)
-- [Support](#-support)
 - [License](#-license)
 
 ---
@@ -221,7 +220,7 @@ A structured progression from your first easy problem to architect-level systems
 
 | Tier | Sample Problems | Focus |
 |------|----------------|-------|
-| **Foundations** | URL Shortener, Rate Limiter, Parking Lot | Core building blocks |
+| **Foundations** | URL Shortener, Rate Limiter, Parking Lot, Leaderboard, Webhook Delivery, Thumbnail Service, Pastebin | Core building blocks |
 | **Intermediate** | Notification System, Autocomplete, Instagram, Reddit, Tinder | Combining systems |
 | **Advanced** | Twitter, Chat, Web Crawler, Dropbox, WhatsApp, Code Editor | Complex distributed systems |
 | **Expert** | Uber, YouTube, Payments, Netflix, Zoom, Google Maps, Kafka, Digital Wallet | Multi-concern architectures |
@@ -240,12 +239,12 @@ Genuinely usable on phones and tablets — not just a shrunk desktop:
 
 ---
 
-## 📋 35 Design Problems
+## 📋 39 Design Problems
 
 Every problem includes scale requirements (QPS, storage, latency), constraints, progressive hints, tags, a reference architecture you can load onto the canvas, and a full interview guide (requirements checklist, estimation math, API design, and data model).
 
 <details>
-<summary><strong>Click to expand all 35 problems</strong></summary>
+<summary><strong>Click to expand all 39 problems</strong></summary>
 
 <br/>
 
@@ -286,6 +285,10 @@ Every problem includes scale requirements (QPS, storage, latency), constraints, 
 | 33 | Digital Wallet / UPI | Hard | P2P transfers, idempotency, compliance |
 | 34 | Online Code Editor | Medium | Sandboxed execution, LSP, real-time collab |
 | 35 | CI/CD Pipeline | Medium | Build DAGs, artifact storage, canary deploys |
+| 36 | Gaming Leaderboard | Easy | Sorted sets, hot keys, top-K ranking |
+| 37 | Webhook Delivery Service | Easy | Retries with backoff, DLQ, idempotency |
+| 38 | Image Thumbnail Service | Easy | Event-driven pipeline, async workers, CDN |
+| 39 | Pastebin / Text Sharing | Easy | Object storage, content hashing, expiration |
 
 </details>
 
@@ -383,9 +386,8 @@ Open **http://localhost:3000** — that's it. Everything runs client-side; your 
 |----------|--------|---|----------|--------|
 | `Ctrl/⌘ + Enter` | Run simulation | | `Ctrl/⌘ + S` | Save design |
 | `Ctrl/⌘ + Shift + S` | Score design | | `Ctrl/⌘ + O` | Load design |
-| `Ctrl/⌘ + Z` | Undo | | `Ctrl/⌘ + E` | Export as PNG |
-| `Ctrl/⌘ + Shift + Z` / `Ctrl + Y` | Redo | | `Delete` | Remove selected node/edge |
-| `Escape` | Deselect | | | |
+| `Ctrl/⌘ + E` | Export as PNG | | `Ctrl/⌘ + K` | Command palette |
+| `Delete` | Remove selected node/edge | | `Escape` | Deselect |
 
 ---
 
@@ -467,15 +469,15 @@ src/
 │   ├── canvas/           # ReactFlow host, Component/Text nodes, edges, pen overlay
 │   ├── dialogs/          # ModalShell + Save / Load / Confirm / Support / Create
 │   ├── interview/        # Interview bar, phase guides, start dialog
-│   ├── layout/           # AppShell, TopBar, SupportFAB
+│   ├── layout/           # AppShell, TopBar
 │   ├── panel/            # Right panel: Props · Simulate · Score · Capacity · Cost · Trade-offs
 │   ├── sidebar/          # Component palette, problem selector, learning path
 │   └── ui/               # Base UI primitives, Toast
 ├── data/
 │   ├── components.ts     # 35 components (+ custom) with verified specs
-│   ├── problems.ts       # 35 design problems with reference architectures
+│   ├── problems.ts       # 39 design problems with reference architectures
 │   ├── conceptLibrary.ts # Educational content for every component
-│   ├── interviewData.ts  # Requirements, APIs & data models for all 35 problems
+│   ├── interviewData.ts  # Requirements, APIs & data models for all problems
 │   ├── tradeoffCards.ts  # 21 trade-off comparisons
 │   └── learningPath.ts   # 4-tier progression with prerequisites
 ├── engine/
@@ -502,32 +504,6 @@ npm run lint      # Run ESLint
 ```
 
 **Good first contributions:** add a design problem to `src/data/problems.ts` (+ its `interviewData.ts` entry), author a trade-off card, or improve concept-library content. Every formula, figure, and real-world attribution should be technically correct — this content teaches people preparing for real interviews.
-
----
-
-## ☕ Support
-
-If SystemForge helped you prep for a system design interview, a chai goes a long way toward keeping it alive and open-source. No pressure — no ads, no paywalls, ever.
-
-[![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-UPI-06B6D4?style=for-the-badge&logo=buymeacoffee&logoColor=white)](#-support)
-
-<details>
-<summary><b>Click to reveal the UPI QR</b></summary>
-
-<br/>
-
-<p align="center">
-  <img src="public/support-upi-qr.jpg" alt="UPI QR code — vijaygupta1818@ptyes" width="280"/>
-</p>
-
-<p align="center">
-  Scan with any UPI app — Paytm · PhonePe · GPay · BHIM<br/>
-  UPI ID: <code>vijaygupta1818@ptyes</code>
-</p>
-
-</details>
-
-> Prefer the in-app flow? Open the deployed site with <code>?support=1</code> and the support dialog opens automatically.
 
 ---
 

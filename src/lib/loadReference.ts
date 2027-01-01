@@ -43,6 +43,7 @@ export function buildReferenceGraph(problem: Problem): {
         maxQPS: comp.maxQPS,
         latencyMs: comp.latencyMs,
         scalable: comp.scalable,
+        why: ref.why,
       },
     });
   });
@@ -100,7 +101,7 @@ export function loadReferenceIntoTab(problem: Problem): void {
 
   useAppStore
     .getState()
-    .showToast("Reference opened in a new tab — edit it freely, your design is safe", "success");
+    .showToast("Reference on — toggle it off in the top bar to return to your design", "success");
 }
 
 /**

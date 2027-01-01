@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
@@ -22,6 +21,7 @@ import { TradeoffLog } from "./TradeoffLog";
 import { TradeoffCards } from "./TradeoffCards";
 import { CostReport } from "./CostReport";
 import { ConfigPanel } from "./ConfigPanel";
+import { AiMentorPanel } from "./AiMentorPanel";
 import { useInterviewStore } from "@/store/interviewStore";
 import { InterviewPhasePanel } from "@/components/interview/InterviewPhasePanel";
 
@@ -71,75 +71,133 @@ function EdgeConnectionNotice({ edge }: { edge: Edge }) {
   );
 }
 
+const RIGHT_SECTIONS = [
+  { value: "properties", label: "Props" },
+  { value: "simulation", label: "Simulate" },
+  { value: "score", label: "Score" },
+  { value: "capacity", label: "Capacity" },
+  { value: "cost", label: "Cost" },
+  { value: "tradeoffs", label: "Trade-offs" },
+  { value: "ai-mentor", label: "AI Mentor" },
+] as const;
+
 function RightTabs({ onSimulate }: { onSimulate: () => void }) {
   const activeRightTab = useAppStore((s) => s.activeRightTab);
   const setActiveRightTab = useAppStore((s) => s.setActiveRightTab);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const activeLabel =
+    RIGHT_SECTIONS.find((s) => s.value === activeRightTab)?.label ?? "Props";
 
   return (
-    <Tabs value={activeRightTab} onValueChange={(v) => setActiveRightTab(v as typeof activeRightTab)} className="flex flex-1 flex-col min-h-0">
-      <div className="mx-2 mt-2 shrink-0 overflow-x-auto">
-        <TabsList className="h-8 w-max bg-zinc-800">
-          <TabsTrigger value="properties" className="h-7 px-2 text-[11px] data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100">Props</TabsTrigger>
-          <TabsTrigger value="simulation" className="h-7 px-2 text-[11px] data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100">Simulate</TabsTrigger>
-          <TabsTrigger value="score" className="h-7 px-2 text-[11px] data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100">Score</TabsTrigger>
-          <TabsTrigger value="capacity" className="h-7 px-2 text-[11px] data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100">Capacity</TabsTrigger>
-          <TabsTrigger value="cost" className="h-7 px-2 text-[11px] data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100">Cost</TabsTrigger>
-          <TabsTrigger value="tradeoffs" className="h-7 px-2 text-[11px] data-[state=active]:bg-zinc-700 data-[state=active]:text-zinc-100">Trade-offs</TabsTrigger>
-        </TabsList>
+    <div className="flex flex-1 flex-col min-h-0">
+      {/* Section picker — one dropdown instead of seven tabs. The panel shows
+          exactly one section at a time, so a dropdown costs nothing and every
+          section is reachable on any width. */}
+      <div className="relative mx-2 mt-2 shrink-0">
+        <button
+          onClick={() => setDropdownOpen(!dropdownOpen)}
+          className="flex w-full items-center justify-between rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-zinc-700 hover:text-zinc-100"
+        >
+          <span>{activeLabel}</span>
+          <ChevronDown className="h-3 w-3 text-zinc-500" />
+        </button>
+        {dropdownOpen && (
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setDropdownOpen(false)} />
+            <div className="absolute left-0 top-full z-50 mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 py-1 shadow-lg">
+              {RIGHT_SECTIONS.map((section) => (
+                <button
+                  key={section.value}
+                  onClick={() => {
+                    setActiveRightTab(section.value);
+                    setDropdownOpen(false);
+                  }}
+                  className={`flex w-full items-center px-3 py-1.5 text-left text-xs transition-colors hover:bg-zinc-800 ${
+                    section.value === activeRightTab
+                      ? "text-cyan-500"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  }`}
+                >
+                  {section.label}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
-      <TabsContent value="properties" className="mt-0 flex-1 overflow-hidden min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-3">
-            <PropertiesTab />
-          </div>
-        </ScrollArea>
-      </TabsContent>
-
-      <TabsContent value="simulation" className="mt-0 flex-1 overflow-hidden min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-3 space-y-4">
-            <SimulationControls onSimulate={onSimulate} />
-            <Separator className="bg-zinc-800" />
-            <ScenarioControls />
-            <Separator className="bg-zinc-800" />
-            <MetricsDisplay />
-          </div>
-        </ScrollArea>
-      </TabsContent>
-
-      <TabsContent value="score" className="mt-0 flex-1 overflow-hidden min-h-0">
-        <div className="h-full p-3">
-          <ScoreReport />
+      {activeRightTab === "properties" && (
+        <div className="mt-0 flex-1 overflow-hidden min-h-0">
+          <ScrollArea className="h-full">
+            <div className="p-3">
+              <PropertiesTab />
+            </div>
+          </ScrollArea>
         </div>
-      </TabsContent>
+      )}
 
-      <TabsContent value="capacity" className="mt-0 flex-1 overflow-hidden min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-3">
-            <CapacityCalculator />
-          </div>
-        </ScrollArea>
-      </TabsContent>
+      {activeRightTab === "simulation" && (
+        <div className="mt-0 flex-1 overflow-hidden min-h-0">
+          <ScrollArea className="h-full">
+            <div className="p-3 space-y-4">
+              <SimulationControls onSimulate={onSimulate} />
+              <Separator className="bg-zinc-800" />
+              <ScenarioControls />
+              <Separator className="bg-zinc-800" />
+              <MetricsDisplay />
+            </div>
+          </ScrollArea>
+        </div>
+      )}
 
-      <TabsContent value="cost" className="mt-0 flex-1 overflow-hidden min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-3">
-            <CostReport />
+      {activeRightTab === "score" && (
+        <div className="mt-0 flex-1 overflow-hidden min-h-0">
+          <div className="h-full p-3">
+            <ScoreReport />
           </div>
-        </ScrollArea>
-      </TabsContent>
+        </div>
+      )}
 
-      <TabsContent value="tradeoffs" className="mt-0 flex-1 overflow-hidden min-h-0">
-        <ScrollArea className="h-full">
-          <div className="p-3 space-y-4">
-            <TradeoffLog />
-            <Separator className="bg-zinc-800" />
-            <TradeoffCards />
+      {activeRightTab === "capacity" && (
+        <div className="mt-0 flex-1 overflow-hidden min-h-0">
+          <ScrollArea className="h-full">
+            <div className="p-3">
+              <CapacityCalculator />
+            </div>
+          </ScrollArea>
+        </div>
+      )}
+
+      {activeRightTab === "cost" && (
+        <div className="mt-0 flex-1 overflow-hidden min-h-0">
+          <ScrollArea className="h-full">
+            <div className="p-3">
+              <CostReport />
+            </div>
+          </ScrollArea>
+        </div>
+      )}
+
+      {activeRightTab === "tradeoffs" && (
+        <div className="mt-0 flex-1 overflow-hidden min-h-0">
+          <ScrollArea className="h-full">
+            <div className="p-3 space-y-4">
+              <TradeoffLog />
+              <Separator className="bg-zinc-800" />
+              <TradeoffCards />
+            </div>
+          </ScrollArea>
+        </div>
+      )}
+
+      {activeRightTab === "ai-mentor" && (
+        <div className="mt-0 flex-1 overflow-hidden min-h-0">
+          <div className="h-full p-3">
+            <AiMentorPanel />
           </div>
-        </ScrollArea>
-      </TabsContent>
-    </Tabs>
+        </div>
+      )}
+    </div>
   );
 }
 

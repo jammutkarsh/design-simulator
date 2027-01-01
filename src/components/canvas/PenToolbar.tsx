@@ -1,10 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Pen, Eraser, Trash2 } from "lucide-react";
+import { Pen, Eraser, Trash2, StickyNote, ZoomIn, ZoomOut, Expand, Lock, Unlock } from "lucide-react";
+import { useReactFlow } from "@xyflow/react";
 import { usePenStore, PEN_COLORS, PEN_WIDTHS } from "@/store/penStore";
+import { useAppStore } from "@/store/appStore";
 import { ConfirmDialog } from "@/components/dialogs/ConfirmDialog";
 
+/**
+ * Canvas toolbox, mounted in the top bar: drawing tools (pen, eraser, free
+ * note) and viewport controls (zoom, fit, lock) in one box.
+ */
 export function PenToolbar() {
   const mode = usePenStore((s) => s.mode);
   const color = usePenStore((s) => s.color);
@@ -15,14 +21,21 @@ export function PenToolbar() {
   const setWidth = usePenStore((s) => s.setWidth);
   const clearAll = usePenStore((s) => s.clearAll);
 
+  const canvasLocked = useAppStore((s) => s.canvasLocked);
+  const toggleCanvasLock = useAppStore((s) => s.toggleCanvasLock);
+
+  const { zoomIn, zoomOut, fitView } = useReactFlow();
+
   const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const btn = "flex h-7 w-7 [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9 items-center justify-center rounded transition-colors";
 
   return (
     <>
-    <div className="pointer-events-auto absolute right-3 top-3 z-20 flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900/90 p-1 shadow-lg backdrop-blur">
+    <div className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900/90 p-1">
       <button
         onClick={() => setMode(mode === "pen" ? "off" : "pen")}
-        className={`flex h-7 w-7 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 items-center justify-center rounded transition-colors ${
+        className={`${btn} ${
           mode === "pen"
             ? "bg-cyan-500/20 text-cyan-400"
             : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
@@ -35,7 +48,7 @@ export function PenToolbar() {
       </button>
       <button
         onClick={() => setMode(mode === "eraser" ? "off" : "eraser")}
-        className={`flex h-7 w-7 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 items-center justify-center rounded transition-colors ${
+        className={`${btn} ${
           mode === "eraser"
             ? "bg-rose-500/20 text-rose-400"
             : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
@@ -46,17 +59,30 @@ export function PenToolbar() {
       >
         <Eraser className="h-3.5 w-3.5" />
       </button>
+      <button
+        onClick={() => setMode(mode === "note" ? "off" : "note")}
+        className={`${btn} ${
+          mode === "note"
+            ? "bg-amber-500/20 text-amber-400"
+            : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+        }`}
+        title="Note — click the canvas to place a text note"
+        aria-label="Note tool"
+        aria-pressed={mode === "note"}
+      >
+        <StickyNote className="h-3.5 w-3.5" />
+      </button>
 
-      {mode !== "off" && (
+      {(mode === "pen" || mode === "eraser") && (
         <>
-          <div className="mx-1 h-4 w-px bg-zinc-800" />
+          <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
 
-          <div className="flex items-center gap-1">
+          <div className="hidden items-center gap-1 md:flex">
             {PEN_COLORS.map((c) => (
               <button
                 key={c}
                 onClick={() => setColor(c)}
-                className={`h-5 w-5 rounded-full border transition-transform [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 ${
+                className={`h-5 w-5 rounded-full border transition-transform ${
                   color === c
                     ? "scale-110 border-white"
                     : "border-zinc-700 hover:scale-105"
@@ -68,14 +94,14 @@ export function PenToolbar() {
             ))}
           </div>
 
-          <div className="mx-1 h-4 w-px bg-zinc-800" />
+          <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
 
-          <div className="flex items-center gap-1">
+          <div className="hidden items-center gap-1 md:flex">
             {PEN_WIDTHS.map((w) => (
               <button
                 key={w}
                 onClick={() => setWidth(w)}
-                className={`flex h-5 w-5 items-center justify-center rounded transition-colors [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 ${
+                className={`flex h-5 w-5 items-center justify-center rounded transition-colors ${
                   width === w ? "bg-zinc-700" : "hover:bg-zinc-800"
                 }`}
                 title={`${w}px stroke width`}
@@ -93,10 +119,10 @@ export function PenToolbar() {
 
       {strokes.length > 0 && (
         <>
-          <div className="mx-1 h-4 w-px bg-zinc-800" />
+          <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
           <button
             onClick={() => setConfirmOpen(true)}
-            className="flex h-7 w-7 items-center justify-center rounded text-zinc-500 transition-colors hover:bg-zinc-800 hover:text-rose-400 [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10"
+            className={`${btn} hidden text-zinc-500 hover:bg-zinc-800 hover:text-rose-400 md:flex`}
             title="Clear all drawings"
             aria-label="Clear all drawings"
           >
@@ -104,6 +130,48 @@ export function PenToolbar() {
           </button>
         </>
       )}
+
+      {/* Viewport controls */}
+      <div className="mx-1 hidden h-4 w-px bg-zinc-800 md:block" />
+      <div className="hidden items-center gap-0.5 md:flex">
+        <button
+          onClick={() => zoomOut({ duration: 150 })}
+          className={`${btn} text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200`}
+          title="Zoom out"
+          aria-label="Zoom out"
+        >
+          <ZoomOut className="h-3.5 w-3.5" />
+        </button>
+        <button
+          onClick={() => zoomIn({ duration: 150 })}
+          className={`${btn} text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200`}
+          title="Zoom in"
+          aria-label="Zoom in"
+        >
+          <ZoomIn className="h-3.5 w-3.5" />
+        </button>
+        <button
+          onClick={() => fitView({ padding: 0.2, duration: 300 })}
+          className={`${btn} text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200`}
+          title="Fit view"
+          aria-label="Fit view"
+        >
+          <Expand className="h-3.5 w-3.5" />
+        </button>
+        <button
+          onClick={toggleCanvasLock}
+          className={`${btn} ${
+            canvasLocked
+              ? "bg-violet-500/20 text-violet-400"
+              : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+          }`}
+          title={canvasLocked ? "Unlock canvas" : "Lock canvas (freeze pan, zoom, and dragging)"}
+          aria-label={canvasLocked ? "Unlock canvas" : "Lock canvas"}
+          aria-pressed={canvasLocked}
+        >
+          {canvasLocked ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
+        </button>
+      </div>
     </div>
 
     <ConfirmDialog

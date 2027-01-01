@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useInterviewStore } from "@/store/interviewStore";
 import { useAppStore } from "@/store/appStore";
 import { getProblemById } from "@/data/problems";
@@ -101,6 +102,44 @@ function GuideItem({ title, items }: { title: string; items: string[] }) {
   );
 }
 
+/**
+ * Collapsed-by-default guide section. The candidate is supposed to come up
+ * with these items themselves — "Things to clarify" and the problem's "Key
+ * constraints" are answers, not prompts — so they stay hidden until opened.
+ */
+function CollapsibleGuide({ title, items }: { title: string; items: string[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="space-y-1.5">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left transition-colors hover:bg-zinc-800/60"
+      >
+        <ChevronRight
+          className={`h-3 w-3 shrink-0 text-zinc-500 transition-transform ${open ? "rotate-90" : ""}`}
+        />
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+          {title}
+        </span>
+        <span className="ml-auto text-[10px] text-zinc-600">
+          {open ? "hide" : `${items.length} items`}
+        </span>
+      </button>
+      {open && (
+        <div className="space-y-1">
+          {items.map((item, i) => (
+            <div key={i} className="flex items-start gap-2 rounded-md bg-zinc-800 px-2.5 py-2">
+              <span className="mt-0.5 text-[11px] text-zinc-600">{i + 1}.</span>
+              <span className="text-xs leading-relaxed text-zinc-400">{item}</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface GuideProps {
   problem: ReturnType<typeof getProblemById>;
 }
@@ -121,7 +160,7 @@ function RequirementsGuide({ problem }: GuideProps) {
           </div>
         </div>
       )}
-      <GuideItem
+      <CollapsibleGuide
         title="Things to clarify"
         items={[
           "Who are the users? What scale are we designing for?",
@@ -133,7 +172,7 @@ function RequirementsGuide({ problem }: GuideProps) {
         ]}
       />
       {problem && problem.constraints.length > 0 && (
-        <GuideItem title="Key constraints" items={problem.constraints} />
+        <CollapsibleGuide title="Key constraints" items={problem.constraints} />
       )}
     </>
   );
@@ -194,8 +233,8 @@ function APIDesignGuide({ problem: _problem }: GuideProps) {
       <div className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2">
         <p className="text-[11px] font-semibold text-zinc-500">TIP</p>
         <p className="mt-0.5 text-xs text-zinc-400">
-          Use the text notes on the canvas to draft your API endpoints.
-          Click &quot;Add Note&quot; in the top bar.
+          Use the note tool in the canvas toolbar to draft your API endpoints —
+          click the canvas to place a note.
         </p>
       </div>
     </>
@@ -218,7 +257,7 @@ function DataModelGuide({ problem: _problem }: GuideProps) {
       <div className="rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-2">
         <p className="text-[11px] font-semibold text-zinc-500">TIP</p>
         <p className="mt-0.5 text-xs text-zinc-400">
-          Use text notes on the canvas to sketch your schema.
+          Use the note tool in the canvas toolbar to sketch your schema.
           Focus on the access patterns, not just the structure.
         </p>
       </div>

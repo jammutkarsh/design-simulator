@@ -5,7 +5,7 @@ import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import { motion } from "framer-motion";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import { useCanvasStore } from "@/store/canvasStore";
-import { Server } from "lucide-react";
+import { Server, Lightbulb } from "lucide-react";
 import { ICON_MAP } from "@/lib/icons";
 import { AlertTriangle } from "lucide-react";
 import { CATEGORY_STYLE } from "@/data/components";
@@ -151,12 +151,12 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
         )}
       </div>
 
-      {/* Stats */}
-      {showDetails && (
-        <span className="font-mono text-[10px] text-zinc-400">
-          {nodeData.maxQPS === Infinity ? '\u221e' : ((nodeData.maxQPS ?? 0)/1000).toFixed(0) + 'k'} qps
-        </span>
-      )}
+      {/* Capacity (RPS) — always visible so a node reads as a component at a
+          glance. Runtime numbers (utilization bar, status dot) stay gated
+          behind the Node Details switch. */}
+      <span className="font-mono text-[10px] text-zinc-400">
+        {nodeData.maxQPS === Infinity ? '\u221e' : ((nodeData.maxQPS ?? 0)/1000).toFixed(0) + 'k'} qps
+      </span>
 
       {/* Replicas badge */}
       {replicas > 1 && (
@@ -195,6 +195,19 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
         position={Position.Right}
         className={`${isCoarse ? "!h-5 !w-5" : "!h-2 !w-2"} !rounded-full !border !border-zinc-600 !bg-zinc-400`}
       />
+
+      {/* Reference rationale — shown on the canvas itself when the node is
+          selected. Absolute so it never changes the node's measured size and
+          edges don't re-anchor; `nodrag` so clicks/drags pass through. */}
+      {selected && typeof nodeData.why === "string" && nodeData.why.length > 0 && (
+        <div className="nodrag absolute left-1/2 top-full z-20 mt-2 w-60 -translate-x-1/2 rounded-lg border border-cyan-500/40 bg-zinc-900/95 p-2.5 text-left shadow-[var(--shadow-e2)] backdrop-blur-sm">
+          <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+            <Lightbulb className="h-3 w-3" />
+            Why this is here
+          </p>
+          <p className="mt-1 text-[11px] leading-relaxed text-zinc-300">{nodeData.why}</p>
+        </div>
+      )}
     </div>
   );
 }
@@ -216,7 +229,8 @@ function areComponentNodePropsEqual(
     p.latencyMs === n.latencyMs &&
     p.category === n.category &&
     p.icon === n.icon &&
-    p.isBottleneck === n.isBottleneck
+    p.isBottleneck === n.isBottleneck &&
+    p.why === n.why
   );
 }
 

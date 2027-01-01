@@ -12,7 +12,7 @@ export interface ProblemHint {
 }
 
 export interface ReferenceSolution {
-  nodes: Array<{ componentId: string; x: number; y: number }>;
+  nodes: Array<{ componentId: string; x: number; y: number; why?: string }>;
   edges: Array<{ source: string; target: string }>;
 }
 
