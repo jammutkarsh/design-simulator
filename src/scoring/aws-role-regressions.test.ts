@@ -48,4 +48,25 @@ describe("AWS-role scoring regressions", () => {
     );
     expect(result.join("\n")).toContain("Redundant paths exist");
   });
+
+  it("does not nag about right-sizing nodes that have no sizing knobs", () => {
+    // The ID Generator pattern has a fixed capacity and a single instance —
+    // "right-size it" is not actionable, so the cost rule must not name it.
+    const gen = testNode("gen", "id-generator");
+    const app = testNode("app", "ec2");
+    const withUtil = (n: ReturnType<typeof testNode>, u: number) => ({
+      ...n,
+      data: { ...n.data, utilization: u, incomingQPS: 1000 },
+    });
+    const nodes = [
+      withUtil(gen, 0.02),
+      withUtil(app, 0.02),
+      testNode("db", "dynamodb", { replicas: 2 }),
+    ];
+    const result = scoreDesign(nodes, [testEdge("app", "gen"), testEdge("app", "db")]);
+    const cost = result.categories.find((c) => c.category === "Cost Efficiency")!;
+    expect(cost.feedback.some((f) => f.includes("ID Generator"))).toBe(false);
+    // The app server HAS sizing knobs — its over-provisioning is fair game.
+    expect(cost.feedback.some((f) => f.includes("EC2"))).toBe(true);
+  });
 });

@@ -61,8 +61,13 @@ export function scoreAvailability(
       "You have a replicated database but it isn't connected to the request path. Connect it to your services so the replicas actually back the live system."
     );
   } else {
+    const storeName = placedIds.has("sql-db")
+      ? "SQL database"
+      : placedIds.has("nosql-db")
+        ? "NoSQL database"
+        : "durable store";
     feedback.push(
-      "Add redundancy to at least one durable store — Multi-AZ on RDS or Aurora, or more than one instance. Having several different stores is not redundancy: if RDS goes down, ElastiCache cannot replace it. Redundancy means another copy of the same data ready to take over. Note that read replicas add read capacity but do not protect writes; Multi-AZ does."
+      `Add redundancy to your ${storeName.toLowerCase()} — raise its Instances count in the Props panel (or use Multi-AZ). Different stores are not redundancy for each other: if one database goes down, a cache cannot replace it. Redundancy means another copy of the same data ready to take over.`,
     );
   }
 
@@ -85,7 +90,7 @@ export function scoreAvailability(
     passed.push("Redundant paths exist — entry points fan out to multiple targets or duplicate instances provide failover");
   } else {
     feedback.push(
-      "Add redundant data paths to avoid cascading failures. Entry-point components (load balancer, API gateway, CDN) should fan out to multiple downstream targets, or use multiple connected instances of the same component type for failover. A single chain (A→B→C→D) means any link failure takes down the entire system."
+      "Add redundant data paths to avoid cascading failures. In this tool that means: give entry points (load balancer, CDN) two downstream targets — e.g. two App Server nodes behind the ALB — or raise a component's Instances count above 1. A single chain (A→B→C→D) means any link failure takes down the entire system."
     );
   }
 

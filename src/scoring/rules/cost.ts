@@ -2,6 +2,8 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
 import { rolesOf, nodeIs } from "@/scoring/concepts";
+import { SERVICE_CONFIG } from "@/data/serviceConfig";
+import { resolveComponentId } from "@/data/conceptMap";
 
 // Point budget (max 20): capacity matched to load 3 + no per-request billing on
 // bulk traffic 2 + storage count 3 + cache savings 3 + no disconnected nodes 3 +
@@ -39,9 +41,17 @@ export function scoreCost(
     const u = n.data.utilization;
     return typeof u === "number" && u > 0 && u < 0.1 && (Number(n.data.replicas) || 1) > 1;
   });
+  // "Right-size it" is only actionable when the node has a knob to turn: a
+  // sizing config (instance type, capacity units…) or reducible replicas.
+  // Pattern nodes like the ID Generator have a fixed capacity by design —
+  // nagging about them is noise, not coaching.
+  const hasSizingKnobs = (n: Node<ComponentNodeData>) => {
+    const spec = SERVICE_CONFIG[resolveComponentId(String(n.data.componentId))];
+    return (spec?.params.length ?? 0) > 0 || (Number(n.data.replicas) || 1) > 1;
+  };
   const overSized = connectedNodes.filter((n) => {
     const u = n.data.utilization;
-    return typeof u === "number" && u > 0 && u < 0.05;
+    return typeof u === "number" && u > 0 && u < 0.05 && hasSizingKnobs(n);
   });
 
   if (simulated.length === 0) {
