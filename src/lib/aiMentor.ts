@@ -1,6 +1,11 @@
 import type { Problem } from "@/types/problem";
 import type { SimulationConfig, SimulationResult } from "@/types/simulation";
 import type { ScoreResult } from "@/types/scoring";
+import type { Node, Edge } from "@xyflow/react";
+import type { ComponentNodeData } from "@/store/canvasStore";
+import { runSimulation } from "@/engine/simulator";
+import { SERVICE_CONFIG } from "@/data/serviceConfig";
+import { rolesOf } from "@/scoring/concepts";
 
 /**
  * AI Mentor — a local-LLM design reviewer.
@@ -90,6 +95,8 @@ export class MentorConnectionError extends Error {}
 
 export interface SnapshotNode {
   id: string;
+  /** Catalog component id — needed to look up per-service cache assumptions. */
+  componentId: string;
   label: string;
   service: string;
   category: string;
@@ -111,6 +118,13 @@ export interface SimulationExtras {
   retryStorm?: boolean;
 }
 
+/** Result of re-running the pure simulator with every cache hit rate at 0%. */
+export interface SensitivitySummary {
+  worstLabel: string;
+  worstUtilPct: number;
+  bottleneck: boolean;
+}
+
 export interface DesignSnapshotInput {
   problem?: Problem;
   nodes: SnapshotNode[];
@@ -119,6 +133,59 @@ export interface DesignSnapshotInput {
   /** The load settings the simulation ran with — context the AI needs. */
   simConfig?: Partial<SimulationConfig>;
   score?: ScoreResult;
+  /** No-cache origin load, computed by computeHitRateSensitivity. */
+  sensitivity?: SensitivitySummary;
+}
+
+/**
+ * Re-run the pure steady-state simulator once with every cache hit rate forced
+ * to 0%, and report the worst-utilization node. This tells the model how much
+ * the healthy result depends on the cache assumptions — the design's exposure
+ * when hits disappear. Pure and cheap (one snapshot pass); does not mutate the
+ * input nodes.
+ */
+export function computeHitRateSensitivity(
+  nodes: Node[],
+  edges: Edge[],
+  requestsPerSec: number,
+  readRatio: number,
+  labelOf?: Map<string, string>,
+): SensitivitySummary | null {
+  const componentNodes = nodes.filter((n) => n.type !== "text") as Node<ComponentNodeData>[];
+  const zeroed: Node<ComponentNodeData>[] = componentNodes.map((n) => {
+    const componentId = String((n.data as { componentId?: unknown })?.componentId ?? "");
+    const hasHitRate = (SERVICE_CONFIG[componentId]?.params ?? []).some(
+      (p) => p.id === "cacheHitRate",
+    );
+    if (!hasHitRate) return n;
+    const existing = (n.data as { config?: Record<string, unknown> })?.config ?? {};
+    return { ...n, data: { ...n.data, config: { ...existing, cacheHitRate: 0 } } };
+  });
+
+  const sim = runSimulation(zeroed, edges, requestsPerSec, readRatio);
+  let worstId = "";
+  let worstUtil = -1;
+  let bottleneck = false;
+  for (const [id, m] of sim.nodeMetrics) {
+    if (m.incomingQPS <= 0) continue;
+    // Monitoring nodes accumulate every fan-in and saturate first — they are
+    // telemetry sinks, not request path; the sensitivity should name where
+    // the serving path breaks.
+    const node = componentNodes.find((n) => n.id === id);
+    const componentId = String((node?.data as { componentId?: unknown })?.componentId ?? "");
+    if (rolesOf(componentId).has("monitoring")) continue;
+    if (m.utilization > worstUtil) {
+      worstUtil = m.utilization;
+      worstId = id;
+      bottleneck = m.isBottleneck;
+    }
+  }
+  if (worstId === "") return null;
+  return {
+    worstLabel: labelOf?.get(worstId) ?? worstId,
+    worstUtilPct: Math.round(worstUtil * 100),
+    bottleneck,
+  };
 }
 
 function abbrev(n: number): string {
@@ -134,7 +201,7 @@ function abbrev(n: number): string {
  * terse: labels, numbers, and the app's own feedback — no prose.
  */
 export function buildDesignSnapshot(input: DesignSnapshotInput): string {
-  const { problem, nodes, edges, simulation, simConfig, score } = input;
+  const { problem, nodes, edges, simulation, simConfig, score, sensitivity } = input;
   const lines: string[] = [];
 
   if (problem) {
@@ -147,8 +214,8 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
         `<${problem.requirements.latencyMs}ms latency, ${problem.requirements.users}.`,
     );
     if (problem.constraints.length > 0) {
-      lines.push("Key constraints:");
-      for (const c of problem.constraints.slice(0, 5)) lines.push(`- ${c}`);
+      lines.push("Constraints (all of them):");
+      for (const c of problem.constraints) lines.push(`- ${c}`);
     }
     lines.push("");
   }
@@ -169,6 +236,39 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
   for (const e of edges) {
     const bits = [e.protocol ?? "http", e.async ? "async" : "sync"].filter(Boolean);
     lines.push(`- ${e.sourceLabel} -> ${e.targetLabel} (${bits.join(", ")})`);
+  }
+
+  // Cache assumptions — the numbers below all rest on these.
+  const cacheNodes = nodes.filter((n) =>
+    (SERVICE_CONFIG[n.componentId]?.params ?? []).some((p) => p.id === "cacheHitRate"),
+  );
+  if (cacheNodes.length > 0) {
+    lines.push("");
+    lines.push("CACHE ASSUMPTIONS:");
+    for (const n of cacheNodes) {
+      const param = SERVICE_CONFIG[n.componentId]?.params.find((p) => p.id === "cacheHitRate");
+      const configured = n.config?.cacheHitRate;
+      const pct =
+        typeof configured === "number" ? configured : Number(param?.default ?? 0);
+      lines.push(
+        `- ${n.label}: cache hit rate ${pct}% (${
+          typeof configured === "number" ? "set by user" : "default, not set by user"
+        })`,
+      );
+    }
+  }
+
+  // Modelling limits and the no-cache sensitivity hold whether or not a run
+  // has happened yet — they describe the simulator itself.
+  if (nodes.length > 0) {
+    lines.push("");
+    lines.push("MODEL LIMITS: steady-state snapshot, no time model; caches absorb a fixed share of reads for the whole run; writes bypass caches; no TTL/expiry, no edit/mutation, no invalidation/purge; absorbed reads never reach downstream nodes, so origin analytics see only misses.");
+    if (sensitivity) {
+      lines.push(
+        `SENSITIVITY: with cache hit rate 0%, ${sensitivity.worstLabel} util ${sensitivity.worstUtilPct}%` +
+          (sensitivity.bottleneck ? " (bottleneck)" : ""),
+      );
+    }
   }
 
   if (simulation && simulation.nodeMetrics instanceof Map) {
@@ -254,21 +354,22 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
 // Prompts
 // ─────────────────────────────────────────────────────────────────────────────
 
-const NUDGE_SYSTEM_PROMPT = `You are a system-design interview mentor. The candidate is learning from "Designing Data-Intensive Applications" and practices in a simulator that runs traffic through the architecture they drew; the prompt below contains their design plus real metrics from the simulation.
+const NUDGE_SYSTEM_PROMPT = `You are a system-design interview mentor. The candidate is learning from "Designing Data-Intensive Applications" and practices in a simulator that runs traffic through the architecture they drew; the prompt below contains their design, the simulation metrics, and the modelling assumptions behind those metrics.
 
 NUDGE MODE RULES — your job is to nudge, never to solve:
 1. Identify the single weakest aspect of the design first.
 2. Ask ONE pointed, Socratic question that leads the candidate to discover it themselves.
 3. Give at most one small hint — a concept name or a question about a specific node's metric — never the fix, never the missing component's name if they haven't mentioned it.
-4. Ground everything in the numbers you are given (utilization, bottlenecks, p50/p99, score feedback).
-5. Be encouraging, concrete, and short: at most 5 sentences, no markdown headers, no lists longer than 3 items.`;
+4. Treat every number as CONDITIONAL on the stated cache assumptions and model limits — the metrics are evidence for those assumptions, never proof the design works in general. If a hit rate was defaulted rather than chosen by the candidate, call that out.
+5. When the problem implies mutable data, expiry, analytics, or caching, probe what breaks when the cache assumption fails: stale reads, invalidation-on-write, TTL capping, and edge-vs-origin analytics.
+6. Be encouraging, concrete, and short: at most 6 sentences, no markdown headers, no lists longer than 3 items.`;
 
-const REVIEW_SYSTEM_PROMPT = `You are a system-design interviewer (HelloInterview style) reviewing a candidate's architecture after a traffic simulation. The prompt below contains their design plus real metrics from the simulation.
+const REVIEW_SYSTEM_PROMPT = `You are a system-design interviewer (HelloInterview style) reviewing a candidate's architecture after a traffic simulation. The prompt below contains their design, the simulation metrics, and the modelling assumptions behind those metrics.
 
 Structure your answer exactly as:
 1. What's solid — 1-2 bullets.
-2. Weaknesses — 2-4 bullets, each tied to a specific number from the metrics.
-3. Prioritized next steps — 2-4 bullets, highest impact first, phrased as suggestions of what to think about, not finished solutions.
+2. Weaknesses — 2-4 bullets, each tied to a specific number from the metrics and stated as CONDITIONAL on the listed assumptions (e.g. "holds only at the default 90% hit rate").
+3. Prioritized next steps — 2-4 bullets, highest impact first, phrased as suggestions of what to think about, not finished solutions. If the problem involves mutable data, expiry, analytics, or caching, consider whether stale reads, invalidation-on-write, TTL capping, or edge-vs-origin analytics change the answer.
 4. One deep-dive follow-up question for the candidate.
 
 Be direct and specific. At most 250 words.`;

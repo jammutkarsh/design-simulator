@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import {
   buildDesignSnapshot,
   buildMentorChat,
+  computeHitRateSensitivity,
   MentorConnectionError,
   streamMentorResponse,
   type SimulationExtras,
@@ -143,6 +144,15 @@ export function AiMentorPanel() {
   const [draft, setDraft] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Auto-grow the draft box with its content (capped, then it scrolls).
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [draft]);
 
   const buildSnapshot = (): string => {
     const componentNodes = nodes.filter(
@@ -153,6 +163,7 @@ export function AiMentorPanel() {
       const comp = getComponentById(String(n.data.componentId));
       return {
         id: n.id,
+        componentId: String(n.data.componentId),
         label: String(n.data.label ?? n.data.componentId),
         service: comp?.awsService ?? String(n.data.componentId),
         category: String(n.data.category ?? "unknown"),
@@ -183,6 +194,13 @@ export function AiMentorPanel() {
       simulation: tickResult ?? undefined,
       simConfig,
       score: scoreResult ?? undefined,
+      sensitivity: computeHitRateSensitivity(
+        nodes,
+        edges,
+        simConfig.requestsPerSec,
+        simConfig.readRatio,
+        labelOf,
+      ) ?? undefined,
     });
   };
 
@@ -411,20 +429,25 @@ export function AiMentorPanel() {
       )}
 
       {/* Input row */}
-      <div className="flex items-center gap-1.5">
-        <input
-          type="text"
+      <div className="flex items-end gap-1.5">
+        <textarea
+          ref={textareaRef}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && draft.trim() && !streaming) {
-              send(draft.trim());
-              setDraft("");
+            // Enter sends; ⌘/Ctrl+Enter (and Shift+Enter) insert a newline.
+            if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.shiftKey) {
+              e.preventDefault();
+              if (draft.trim() && !streaming) {
+                send(draft.trim());
+                setDraft("");
+              }
             }
           }}
-          placeholder="Ask a follow-up…"
+          rows={1}
+          placeholder="Ask a follow-up… (Enter to send, ⌘+Enter for a new line)"
           aria-label="Ask the mentor"
-          className={inputClass}
+          className={`${inputClass} max-h-40 resize-none overflow-y-auto leading-relaxed`}
         />
         {streaming ? (
           <Button

@@ -41,6 +41,7 @@ export const PROBLEMS: Problem[] = [
       "URLs should expire after a configurable TTL (default 5 years)",
       "Analytics tracking for click counts, geographic distribution, and referrer data",
       "Custom alias support — users can choose their own short URL slug",
+      "Links can be edited or re-pointed after creation — redirects must reflect edits immediately (invalidation-on-write or short TTLs), before expiry",
       "Rate limiting to prevent abuse (e.g., max 100 URLs/min per API key)",
     ],
     hints: [

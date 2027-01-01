@@ -54,6 +54,7 @@ export const INTERVIEW_DATA: ProblemInterviewData[] = [
       { id: "r2", text: "Redirect short URL to original URL", category: "functional", importance: "critical" },
       { id: "r3", text: "Custom alias support (user-chosen slugs)", category: "functional", importance: "nice-to-have" },
       { id: "r4", text: "URL expiration with configurable TTL", category: "functional", importance: "important" },
+      { id: "r10", text: "Links can be edited or re-pointed after creation; redirects reflect edits immediately", category: "functional", importance: "critical" },
       { id: "r5", text: "Click analytics (count, geo, referrer, device)", category: "functional", importance: "nice-to-have" },
       { id: "r6", text: "100:1 read-to-write ratio", category: "non-functional", importance: "critical" },
       { id: "r7", text: "< 100ms redirect latency at p99", category: "non-functional", importance: "critical" },

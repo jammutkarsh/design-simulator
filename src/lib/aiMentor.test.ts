@@ -5,11 +5,14 @@ import {
   buildDesignSnapshot,
   buildMentorChat,
   buildMentorSystemPrompt,
+  computeHitRateSensitivity,
   envMentorSettings,
   extractTextDelta,
   streamMentorResponse,
   trimHistory,
 } from "@/lib/aiMentor";
+import { testNode, testEdge } from "@/engine/testFixtures";
+import { runSimulation } from "@/engine/simulator";
 import type { SimulationResult } from "@/types/simulation";
 import type { ScoreResult } from "@/types/scoring";
 import type { Problem } from "@/types/problem";
@@ -105,6 +108,40 @@ describe("envMentorSettings", () => {
     withEnv({}, () => {
       expect(envMentorSettings()).toEqual({});
     });
+  });
+});
+
+describe("computeHitRateSensitivity", () => {
+  it("reports the no-cache origin load without mutating the input nodes", () => {
+    const nodes = [testNode("cdn", "cloudfront"), testNode("app", "ec2")];
+    const edges = [testEdge("cdn", "app")];
+    const before = JSON.stringify(nodes);
+
+    const sensitivity = computeHitRateSensitivity(nodes, edges, 100000, 0.9);
+    expect(sensitivity).not.toBeNull();
+    // At 0% hit rate the whole 100k req/s reaches EC2 (capacity 5k) — saturated.
+    expect(sensitivity!.worstUtilPct).toBeGreaterThan(100);
+    expect(sensitivity!.bottleneck).toBe(true);
+
+    expect(JSON.stringify(nodes)).toBe(before); // never mutates inputs
+  });
+
+  it("sees a healthy origin at the default hit rate and saturation at 0%", () => {
+    const nodes = [testNode("cdn", "cloudfront"), testNode("app", "ec2")];
+    const edges = [testEdge("cdn", "app")];
+    // Default 90%: EC2 sees ~1k of 10k reads (20% util). Zero-cache: all 10k (200%).
+    const defaultSim = runSimulation(nodes, edges, 10000, 0.9);
+    const defaultWorst = Math.max(
+      ...[...defaultSim.nodeMetrics.values()]
+        .filter((m) => m.incomingQPS > 0)
+        .map((m) => m.utilization),
+    );
+    const zeroCache = computeHitRateSensitivity(nodes, edges, 10000, 0.9)!;
+    expect(zeroCache.worstUtilPct).toBeGreaterThan(Math.round(defaultWorst * 100));
+  });
+
+  it("returns null when there is nothing on the request path", () => {
+    expect(computeHitRateSensitivity([], [], 1000, 0.9)).toBeNull();
   });
 });
 
@@ -297,6 +334,26 @@ describe("buildMentorSystemPrompt", () => {
     expect(p).toMatch(/Weaknesses/i);
     expect(p).toMatch(/deep-dive follow-up/i);
   });
+
+  it("both modes treat numbers as conditional on the stated assumptions", () => {
+    const nudge = buildMentorSystemPrompt(true);
+    const review = buildMentorSystemPrompt(false);
+    expect(nudge).toMatch(/CONDITIONAL on the stated cache assumptions/i);
+    expect(review).toMatch(/CONDITIONAL on the listed assumptions/i);
+    expect(nudge).toMatch(/defaulted rather than chosen/i);
+    expect(review).toMatch(/default 90% hit rate/i);
+  });
+
+  it("both modes reason about staleness and invalidation", () => {
+    const nudge = buildMentorSystemPrompt(true);
+    const review = buildMentorSystemPrompt(false);
+    for (const p of [nudge, review]) {
+      expect(p).toMatch(/stale reads/);
+      expect(p).toMatch(/invalidation-on-write/);
+      expect(p).toMatch(/TTL capping/);
+      expect(p).toMatch(/edge-vs-origin analytics/);
+    }
+  });
 });
 
 describe("buildMentorChat", () => {
@@ -365,7 +422,7 @@ describe("buildDesignSnapshot", () => {
     const snap = buildDesignSnapshot({
       problem,
       nodes: [
-        { id: "n1", label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 2, maxQPS: 150000 },
+        { id: "n1", componentId: "elasticache", label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 2, maxQPS: 150000 },
       ],
       edges: [{ sourceLabel: "EC2", targetLabel: "ElastiCache", protocol: "http", async: false }],
       simulation,
@@ -378,6 +435,56 @@ describe("buildDesignSnapshot", () => {
     expect(snap).toContain("retry storm");
     expect(snap).toContain("53/100");
     expect(snap).toContain("Add a cache.");
+  });
+
+  it("sends every constraint, not just the first five", () => {
+    const manyConstraints: Problem = {
+      ...problem,
+      constraints: [
+        "c1", "c2", "c3", "c4", "c5", "c6", "c7 (custom alias support)", "c8 (rate limiting)",
+      ],
+    };
+    const snap = buildDesignSnapshot({
+      problem: manyConstraints,
+      nodes: [{ id: "n1", componentId: "ec2", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 }],
+      edges: [],
+    });
+    expect(snap).toContain("c7 (custom alias support)");
+    expect(snap).toContain("c8 (rate limiting)");
+  });
+
+  it("labels cache hit-rate defaults vs user-set values", () => {
+    const withDefaults = buildDesignSnapshot({
+      nodes: [{ id: "n1", componentId: "cloudfront", label: "CloudFront", service: "Amazon CloudFront", category: "networking", replicas: 1, maxQPS: 250000 }],
+      edges: [],
+    });
+    expect(withDefaults).toContain("CACHE ASSUMPTIONS:");
+    expect(withDefaults).toContain("CloudFront: cache hit rate 90% (default, not set by user)");
+
+    const withUserValue = buildDesignSnapshot({
+      nodes: [
+        { id: "n1", componentId: "cloudfront", label: "CloudFront", service: "Amazon CloudFront", category: "networking", replicas: 1, maxQPS: 250000, config: { cacheHitRate: 42 } },
+      ],
+      edges: [],
+    });
+    expect(withUserValue).toContain("CloudFront: cache hit rate 42% (set by user)");
+  });
+
+  it("includes the MODEL LIMITS block and the sensitivity line with the simulation", () => {
+    const snap = buildDesignSnapshot({
+      problem,
+      nodes: [
+        { id: "n1", componentId: "cloudfront", label: "CloudFront", service: "Amazon CloudFront", category: "networking", replicas: 1, maxQPS: 250000 },
+        { id: "n2", componentId: "ec2", label: "EKS", service: "Amazon EKS", category: "containers", replicas: 1, maxQPS: 100000 },
+      ],
+      edges: [{ sourceLabel: "CloudFront", targetLabel: "EKS", protocol: "http" }],
+      simulation,
+      sensitivity: { worstLabel: "EKS", worstUtilPct: 101, bottleneck: true },
+    });
+    expect(snap).toContain("MODEL LIMITS: steady-state snapshot");
+    expect(snap).toContain("no TTL/expiry");
+    expect(snap).toContain("origin analytics see only misses");
+    expect(snap).toContain("SENSITIVITY: with cache hit rate 0%, EKS util 101% (bottleneck)");
   });
 
   it("reports the sim config and ticked backlog/retry behaviour", () => {
@@ -393,7 +500,7 @@ describe("buildDesignSnapshot", () => {
     const snap = buildDesignSnapshot({
       problem,
       nodes: [
-        { id: "n1", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 },
+        { id: "n1", componentId: "ec2", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 },
       ],
       edges: [],
       simulation: ticked,
@@ -408,7 +515,7 @@ describe("buildDesignSnapshot", () => {
 
   it("uses node ids to label metrics, not labels-as-ids", () => {
     const snap = buildDesignSnapshot({
-      nodes: [{ id: "node-1", label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 1, maxQPS: 100000 }],
+      nodes: [{ id: "node-1", componentId: "elasticache", label: "ElastiCache", service: "Amazon ElastiCache", category: "database", replicas: 1, maxQPS: 100000 }],
       edges: [],
       simulation,
     });
@@ -419,7 +526,7 @@ describe("buildDesignSnapshot", () => {
   it("degrades gracefully without simulation or score", () => {
     const snap = buildDesignSnapshot({
       problem,
-      nodes: [{ id: "n1", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 }],
+      nodes: [{ id: "n1", componentId: "ec2", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000 }],
       edges: [],
     });
     expect(snap).toContain("EC2");
@@ -429,7 +536,7 @@ describe("buildDesignSnapshot", () => {
 
   it("omits config when empty", () => {
     const snap = buildDesignSnapshot({
-      nodes: [{ id: "n1", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000, config: {} }],
+      nodes: [{ id: "n1", componentId: "ec2", label: "EC2", service: "Amazon EC2", category: "compute", replicas: 1, maxQPS: 5000, config: {} }],
       edges: [],
     });
     expect(snap).not.toContain("{}");

@@ -292,7 +292,7 @@ export const SERVICE_CONFIG: Record<string, ServiceConfigSpec> = {
         default: 85,
         min: 0,
         max: 99,
-        help: "Share of reads served from cache. At 85%, the database still sees 15% of reads — that ratio is usually the difference between one instance and ten.",
+        help: "Share of reads served from cache. At 85%, the database still sees 15% of reads — that ratio is usually the difference between one instance and ten. This is an assumption unless you set it: the simulator applies the default silently.",
       },
     ],
     throughput: {
@@ -527,7 +527,7 @@ export const SERVICE_CONFIG: Record<string, ServiceConfigSpec> = {
         default: 90,
         min: 0,
         max: 99,
-        help: "Share of reads served from an edge location. Misses pay the full origin round trip, so this ratio drives both origin load and perceived latency.",
+        help: "Share of reads served from an edge location. Misses pay the full origin round trip, so this ratio drives both origin load and perceived latency. This is an assumption unless you set it: the simulator applies the default silently.",
       },
     ],
     throughput: { per: "fixed", qps: 250000, note: "Default quota is 250,000 requests/s per distribution." },
