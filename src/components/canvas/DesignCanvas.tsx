@@ -146,23 +146,22 @@ export function DesignCanvas() {
 
   const onPaneClick = useCallback(
     (event: React.MouseEvent) => {
-      // Note tool: place a free-flowing text note where the pane was clicked,
-      // then open its editor immediately. One-shot — the tool turns itself off.
+      // Note tool: place a free-flowing text note where the pane was clicked.
+      // The node mounts with `autoEdit`, so it opens its editor deterministically
+      // (no event race) and is selected immediately for resizing. One-shot —
+      // the tool turns itself off.
       if (usePenStore.getState().mode === "note") {
         const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
-        const newNode: Node = {
-          id: `text-${crypto.randomUUID()}`,
+        const id = `text-${crypto.randomUUID()}`;
+        addNode({
+          id,
           type: "text",
           position,
-          data: { text: "" },
+          data: { text: "", autoEdit: true },
           connectable: false,
-        };
-        addNode(newNode);
+        });
+        setSelectedNode(id);
         usePenStore.getState().setMode("off");
-        const id = newNode.id;
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent("textnode:edit", { detail: { id } }));
-        }, 30);
         return;
       }
       setSelectedNode(null);

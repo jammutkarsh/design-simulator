@@ -7,6 +7,8 @@ import { useIsCoarsePointer } from "@/hooks/useBreakpoint";
 export interface TextNodeData {
   text: string;
   fontSize?: "sm" | "base" | "lg";
+  /** Open the editor as soon as the note mounts (used by the note tool). */
+  autoEdit?: boolean;
   [key: string]: unknown;
 }
 
@@ -85,6 +87,12 @@ function TextNodeInner({ data, selected, id }: NodeProps<TextNodeType>) {
     return () => window.removeEventListener("textnode:edit", onEditRequest);
   }, [id, startEditing]);
 
+  // Fresh notes from the note tool mount with autoEdit and open immediately.
+  useEffect(() => {
+    if (data.autoEdit) startEditing();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -111,6 +119,7 @@ function TextNodeInner({ data, selected, id }: NodeProps<TextNodeType>) {
         className={`
           flex h-full w-full min-h-[48px] min-w-[140px] flex-col overflow-hidden rounded-md transition-colors duration-150
           ${selected ? "border border-dashed border-zinc-600 bg-zinc-900/60" : "border border-transparent"}
+          ${!selected && isPlaceholder ? "border border-dashed border-zinc-700/60 bg-zinc-900/40" : ""}
           ${!selected && !editing ? "hover:bg-zinc-900/50" : ""}
           ${editing ? "border border-dashed border-zinc-500 bg-zinc-900/70" : ""}
         `}
