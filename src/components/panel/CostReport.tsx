@@ -111,6 +111,12 @@ export function CostReport() {
       )}
 
       <div className="space-y-1 border-t border-zinc-800 pt-2 text-[11px] text-zinc-500">
+        <p className="text-amber-200/80">
+          <AlertTriangle className="mr-1 inline h-3 w-3" />
+          Peak-time pricing: requests and data transfer assume the simulated QPS is sustained
+          24/7 for the full 730-hour month. A real bill follows average load, not peak —
+          typically several times lower.
+        </p>
         <p>
           <span className="text-zinc-400">On-demand pricing only.</span> Reserved Instances
           and Savings Plans typically cut real bills by 30–70%.

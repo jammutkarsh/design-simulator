@@ -111,6 +111,17 @@ describe("cost estimation", () => {
     expect(withTraffic.needsSimulation).toBe(false);
   });
 
+  it("shows CloudFront request counts so the 24/7 peak assumption is visible", () => {
+    const nodes = [testNode("cdn", "cloudfront"), testNode("app", "ec2")];
+    const sim = runSimulation(nodes, [testEdge("cdn", "app")], 10000, 1);
+    const breakdown = estimateCost(nodes, sim.nodeMetrics, "us-east-1");
+    const cdn = breakdown.lines.find((l) => l.label === "CloudFront");
+    expect(cdn).toBeDefined();
+    // 10k req/s x 730h = 26.3B requests — the number itself exposes the
+    // assumption that peak load is sustained all month.
+    expect(cdn!.detail).toContain("26.3B requests");
+  });
+
   it("sorts line items with the largest first", () => {
     const nodes = [
       testNode("small", "ec2", { config: { size: "m5.large" } }),

@@ -204,7 +204,7 @@ export function estimateCost(
           push(
             "transfer",
             gb * (PRICING.cloudfront.egressGB ?? 0) + reqs * (PRICING.cloudfront.perRequestHttps ?? 0),
-            `${gb.toFixed(0)} GB egress @ $${PRICING.cloudfront.egressGB}/GB`,
+            `${(reqs / 1e9).toFixed(1)}B requests · ${gb.toFixed(0)} GB egress @ $${PRICING.cloudfront.egressGB}/GB`,
           );
         }
         break;
