@@ -10,6 +10,11 @@ export interface InstanceSize {
   size: string;
   vcpu: number;
   memoryGiB: number;
+  /**
+   * Burstable baseline as a share of vCPU (EC2/ElastiCache t-classes). The
+   * effective sustained vCPU for capacity is `vcpu * baseline`.
+   */
+  baseline?: number;
 }
 
 export interface InstanceFamily {
@@ -151,11 +156,11 @@ export const INSTANCE_FAMILIES: Record<string, InstanceFamily> = {
   // ElastiCache node classes.
   "cache.t3": {
     label: "Burstable Cache (cache.t3)",
-    note: "Small burstable cache nodes. Fine for development and modest hot sets. Every t3 size has 2 vCPU with burst credits — sizes differ in memory, not raw CPU, so simulated throughput is identical within this family; pick an r6g node to raise it.",
+    note: "Small burstable cache nodes. Fine for development and modest hot sets. Capacity follows the sustained burstable baseline: micro runs 10% of its 2 vCPU, small and medium 20%.",
     sizes: [
-      { size: "cache.t3.micro", vcpu: 2, memoryGiB: 0.5 },
-      { size: "cache.t3.small", vcpu: 2, memoryGiB: 1.37 },
-      { size: "cache.t3.medium", vcpu: 2, memoryGiB: 3.09 },
+      { size: "cache.t3.micro", vcpu: 2, memoryGiB: 0.5, baseline: 0.1 },
+      { size: "cache.t3.small", vcpu: 2, memoryGiB: 1.37, baseline: 0.2 },
+      { size: "cache.t3.medium", vcpu: 2, memoryGiB: 3.09, baseline: 0.2 },
     ],
   },
   "cache.r6g": {

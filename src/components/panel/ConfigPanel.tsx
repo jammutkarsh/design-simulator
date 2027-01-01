@@ -144,7 +144,9 @@ function ParamControl({
               <optgroup key={famKey} label={fam.label}>
                 {fam.sizes.map((s) => (
                   <option key={s.size} value={s.size}>
-                    {s.size} — {s.vcpu} vCPU, {s.memoryGiB} GiB
+                    {s.size} — {s.vcpu} vCPU
+                    {s.baseline ? ` (${Math.round(s.baseline * 100)}% baseline)` : ""},{" "}
+                    {s.memoryGiB} GiB
                   </option>
                 ))}
               </optgroup>

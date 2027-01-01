@@ -40,15 +40,16 @@ function cfg(node: Node<ComponentNodeData>): Record<string, string | number | bo
   return { ...defaultConfig(id), ...(node.data.config ?? {}) };
 }
 
-/** Requests per month implied by a node's delivered traffic. */
-function requestsPerMonth(m: NodeMetrics | undefined): number {
-  return m ? m.incomingQPS * SECONDS_PER_MONTH : 0;
+/** Requests per month implied by a node's delivered traffic, scaled by the
+ * assumed average-load factor (peak QPS does not run 24/7 in reality). */
+function requestsPerMonth(m: NodeMetrics | undefined, avgLoadFactor: number): number {
+  return m ? m.incomingQPS * SECONDS_PER_MONTH * avgLoadFactor : 0;
 }
 
 /** Egress GB per month from delivered traffic and the node's declared payload size. */
-function transferGB(m: NodeMetrics | undefined, payloadKB: number): number {
+function transferGB(m: NodeMetrics | undefined, payloadKB: number, avgLoadFactor: number): number {
   if (!m) return 0;
-  return (m.incomingQPS * payloadKB * 1024 * SECONDS_PER_MONTH) / BYTES_PER_GB;
+  return (m.incomingQPS * payloadKB * 1024 * SECONDS_PER_MONTH * avgLoadFactor) / BYTES_PER_GB;
 }
 
 /**
@@ -58,11 +59,17 @@ function transferGB(m: NodeMetrics | undefined, payloadKB: number): number {
  * Instance and storage lines need only the design; request and transfer lines
  * need delivered QPS, so they are absent until a simulation has run. That is
  * reported via `needsSimulation` rather than quietly returning a smaller total.
+ *
+ * `avgLoadFactor` (0..1) prices request/transfer against an assumed average
+ * load instead of the simulated peak: 1 = peak sustained 24/7, 0.2 = the
+ * peak runs one fifth of the time. Instance hours are unaffected — a
+ * provisioned box bills whether or not traffic arrives.
  */
 export function estimateCost(
   nodes: Node<ComponentNodeData>[],
   metrics: Map<string, NodeMetrics> | null,
   region: string,
+  avgLoadFactor = 1,
 ): CostBreakdown {
   const multiplier = REGION_MULTIPLIER[region] ?? 1;
   const lines: CostLine[] = [];
@@ -126,7 +133,7 @@ export function estimateCost(
       }
       case "lambda": {
         if (m) {
-          const reqs = requestsPerMonth(m);
+          const reqs = requestsPerMonth(m, avgLoadFactor);
           const memGB = Number(c.memory ?? 1024) / 1024;
           // 50ms average duration, the same assumption the capacity model makes.
           const gbSeconds = reqs * memGB * 0.05;
@@ -144,7 +151,7 @@ export function estimateCost(
         const rate = PRICING.s3.storageGBMonth[cls] ?? PRICING.s3.storageGBMonth.standard ?? 0;
         push("storage", gb * rate, `${gb.toLocaleString()} GB ${cls} @ $${rate}/GB-mo`);
         if (m) {
-          const reqs = requestsPerMonth(m);
+          const reqs = requestsPerMonth(m, avgLoadFactor);
           push(
             "requests",
             (reqs / 1000) * (PRICING.s3.getPer1000 ?? 0),
@@ -188,7 +195,7 @@ export function estimateCost(
       }
       case "api-gateway": {
         if (m) {
-          const reqs = requestsPerMonth(m);
+          const reqs = requestsPerMonth(m, avgLoadFactor);
           const rate =
             c.apiType === "http"
               ? (PRICING.apiGateway.httpPerRequest ?? 0)
@@ -199,8 +206,8 @@ export function estimateCost(
       }
       case "cloudfront": {
         if (m) {
-          const reqs = requestsPerMonth(m);
-          const gb = transferGB(m, Number(c.payloadKB ?? 0));
+          const reqs = requestsPerMonth(m, avgLoadFactor);
+          const gb = transferGB(m, Number(c.payloadKB ?? 0), avgLoadFactor);
           push(
             "transfer",
             gb * (PRICING.cloudfront.egressGB ?? 0) + reqs * (PRICING.cloudfront.perRequestHttps ?? 0),
@@ -212,7 +219,7 @@ export function estimateCost(
       case "nat-gateway": {
         push("instances", PRICING.natGateway.hourly * HOURS_PER_MONTH, `$${PRICING.natGateway.hourly}/hr`);
         if (m) {
-          const gb = transferGB(m, Number(c.payloadKB ?? 0));
+          const gb = transferGB(m, Number(c.payloadKB ?? 0), avgLoadFactor);
           push("transfer", gb * PRICING.natGateway.perGB, `${gb.toFixed(0)} GB processed @ $${PRICING.natGateway.perGB}/GB`);
         }
         break;

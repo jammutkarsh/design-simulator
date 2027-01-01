@@ -7,12 +7,15 @@ import { safeLocalStorage } from "./safeStorage";
 interface SimulationState {
   isRunning: boolean;
   config: SimulationConfig;
+  /** 0..1 — assumed average load as a share of simulated peak (cost only). */
+  avgLoadFactor: number;
   result: SimulationResult | null;
   scoreResult: ScoreResult | null;
   showScore: boolean;
 
   setRunning: (running: boolean) => void;
   setConfig: (config: Partial<SimulationConfig>) => void;
+  setAvgLoadFactor: (factor: number) => void;
   setResult: (result: SimulationResult | null) => void;
   setScoreResult: (result: ScoreResult | null) => void;
   setShowScore: (show: boolean) => void;
@@ -39,6 +42,7 @@ export const useSimulationStore = create<SimulationState>()(
     (set) => ({
       isRunning: false,
       config: defaultConfig,
+      avgLoadFactor: 1,
       result: null,
       scoreResult: null,
       showScore: false,
@@ -46,6 +50,7 @@ export const useSimulationStore = create<SimulationState>()(
       setRunning: (running) => set({ isRunning: running }),
       setConfig: (config) =>
         set((s) => ({ config: { ...s.config, ...config } })),
+      setAvgLoadFactor: (avgLoadFactor) => set({ avgLoadFactor }),
       setResult: (result) => set({ result }),
       setScoreResult: (result) => set({ scoreResult: result }),
       setShowScore: (show) => set({ showScore: show }),
@@ -55,6 +60,7 @@ export const useSimulationStore = create<SimulationState>()(
         set({
           isRunning: false,
           config: defaultConfig,
+          avgLoadFactor: 1,
           result: null,
           scoreResult: null,
           showScore: false,
@@ -66,7 +72,7 @@ export const useSimulationStore = create<SimulationState>()(
       skipHydration: true,
       storage: createJSONStorage(() => safeLocalStorage),
       // The user's last load settings survive reloads; metrics do not.
-      partialize: (s) => ({ config: s.config }),
+      partialize: (s) => ({ config: s.config, avgLoadFactor: s.avgLoadFactor }),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       migrate: (state) => state as any,
     }

@@ -651,11 +651,15 @@ export function deriveCapacity(
     const sizeValue = sizeParam ? String(values[sizeParam.id]) : "";
     const size = findSize(sizeValue);
     const vcpu = size?.vcpu ?? 1;
-    const maxQPS = Math.round(vcpu * spec.throughput.qps);
+    const baseline = size?.baseline ?? 1;
+    const maxQPS = Math.round(vcpu * baseline * spec.throughput.qps);
     return {
       maxQPS,
       latencyMs,
-      explanation: `${vcpu} vCPU x ${spec.throughput.qps.toLocaleString()} QPS/vCPU = ${maxQPS.toLocaleString()} QPS`,
+      explanation:
+        baseline !== 1
+          ? `${vcpu} vCPU x ${Math.round(baseline * 100)}% burstable baseline x ${spec.throughput.qps.toLocaleString()} QPS/vCPU = ${maxQPS.toLocaleString()} QPS`
+          : `${vcpu} vCPU x ${spec.throughput.qps.toLocaleString()} QPS/vCPU = ${maxQPS.toLocaleString()} QPS`,
     };
   }
 

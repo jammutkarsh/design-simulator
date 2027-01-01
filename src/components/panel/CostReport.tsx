@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { AlertTriangle, Info } from "lucide-react";
+import { Slider } from "@/components/ui/slider";
 import { useCanvasStore, type ComponentNodeData } from "@/store/canvasStore";
 import { useSimulationStore } from "@/store/simulationStore";
 import { useAppStore } from "@/store/appStore";
@@ -25,14 +26,16 @@ export function CostReport() {
   const nodes = useCanvasStore((s) => s.nodes);
   const result = useSimulationStore((s) => s.result);
   const region = useAppStore((s) => s.region);
+  const avgLoadFactor = useSimulationStore((s) => s.avgLoadFactor);
+  const setAvgLoadFactor = useSimulationStore((s) => s.setAvgLoadFactor);
 
   const componentNodes = useMemo(
     () => nodes.filter((n) => n.type !== "text") as Node<ComponentNodeData>[],
     [nodes],
   );
   const cost = useMemo(
-    () => estimateCost(componentNodes, result?.nodeMetrics ?? null, region),
-    [componentNodes, result, region],
+    () => estimateCost(componentNodes, result?.nodeMetrics ?? null, region, avgLoadFactor),
+    [componentNodes, result, region, avgLoadFactor],
   );
 
   if (componentNodes.length === 0) {
@@ -65,6 +68,34 @@ export function CostReport() {
           Showing instances and storage only. Run a simulation to price requests and data
           transfer.
         </p>
+      )}
+
+      {/* Average-load assumption — peak QPS does not run 24/7, and this is the
+          lever that decides how large request/transfer lines get. */}
+      {!cost.needsSimulation && (
+        <div className="rounded-md border border-zinc-700 bg-zinc-800/40 px-2.5 py-2">
+          <div className="flex items-center justify-between">
+            <label className="text-[11px] text-zinc-400">Assumed average load</label>
+            <span className="font-mono text-[11px] text-cyan-500">
+              {Math.round(avgLoadFactor * 100)}% of peak
+            </span>
+          </div>
+          <Slider
+            aria-label="Assumed average load"
+            value={[Math.round(avgLoadFactor * 100)]}
+            onValueChange={(v) =>
+              setAvgLoadFactor((Array.isArray(v) ? v[0] : v) / 100)
+            }
+            min={5}
+            max={100}
+            step={5}
+            className="mt-2"
+          />
+          <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
+            100% prices the simulated QPS as if it ran non-stop all month. Most real
+            systems run well below peak — try 10–20% for a realistic average.
+          </p>
+        </div>
       )}
 
       {transferDominates && (
@@ -115,7 +146,7 @@ export function CostReport() {
           <AlertTriangle className="mr-1 inline h-3 w-3" />
           Peak-time pricing: requests and data transfer assume the simulated QPS is sustained
           24/7 for the full 730-hour month. A real bill follows average load, not peak —
-          typically several times lower.
+          lower the Assumed average load above to model it.
         </p>
         <p>
           <span className="text-zinc-400">On-demand pricing only.</span> Reserved Instances

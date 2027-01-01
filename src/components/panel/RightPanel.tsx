@@ -84,9 +84,15 @@ const RIGHT_SECTIONS = [
 function RightTabs({ onSimulate }: { onSimulate: () => void }) {
   const activeRightTab = useAppStore((s) => s.activeRightTab);
   const setActiveRightTab = useAppStore((s) => s.setActiveRightTab);
+  const costEnabled = useAppStore((s) => s.costEnabled);
   const [dropdownOpen, setDropdownOpen] = useState(false);
+
+  // Cost is optional — off until enabled in Settings. If it was the active
+  // section when disabled, fall back to Props rather than showing a blank.
+  const sections = RIGHT_SECTIONS.filter((s) => s.value !== "cost" || costEnabled);
+  const effectiveTab = activeRightTab === "cost" && !costEnabled ? "properties" : activeRightTab;
   const activeLabel =
-    RIGHT_SECTIONS.find((s) => s.value === activeRightTab)?.label ?? "Props";
+    RIGHT_SECTIONS.find((s) => s.value === effectiveTab)?.label ?? "Props";
 
   return (
     <div className="flex flex-1 flex-col min-h-0">
@@ -105,7 +111,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
           <>
             <div className="fixed inset-0 z-40" onClick={() => setDropdownOpen(false)} />
             <div className="absolute left-0 top-full z-50 mt-1 w-full rounded-md border border-zinc-700 bg-zinc-900 py-1 shadow-lg">
-              {RIGHT_SECTIONS.map((section) => (
+              {sections.map((section) => (
                 <button
                   key={section.value}
                   onClick={() => {
@@ -113,7 +119,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
                     setDropdownOpen(false);
                   }}
                   className={`flex w-full items-center px-3 py-1.5 text-left text-xs transition-colors hover:bg-zinc-800 ${
-                    section.value === activeRightTab
+                    section.value === effectiveTab
                       ? "text-cyan-500"
                       : "text-zinc-400 hover:text-zinc-200"
                   }`}
@@ -126,7 +132,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
         )}
       </div>
 
-      {activeRightTab === "properties" && (
+      {effectiveTab === "properties" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
             <div className="p-3">
@@ -136,7 +142,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
         </div>
       )}
 
-      {activeRightTab === "simulation" && (
+      {effectiveTab === "simulation" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
             <div className="p-3 space-y-4">
@@ -150,7 +156,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
         </div>
       )}
 
-      {activeRightTab === "score" && (
+      {effectiveTab === "score" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <div className="h-full p-3">
             <ScoreReport />
@@ -158,7 +164,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
         </div>
       )}
 
-      {activeRightTab === "capacity" && (
+      {effectiveTab === "capacity" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
             <div className="p-3">
@@ -168,7 +174,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
         </div>
       )}
 
-      {activeRightTab === "cost" && (
+      {effectiveTab === "cost" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
             <div className="p-3">
@@ -178,7 +184,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
         </div>
       )}
 
-      {activeRightTab === "tradeoffs" && (
+      {effectiveTab === "tradeoffs" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
             <div className="p-3 space-y-4">
@@ -190,7 +196,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
         </div>
       )}
 
-      {activeRightTab === "ai-mentor" && (
+      {effectiveTab === "ai-mentor" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <div className="h-full p-3">
             <AiMentorPanel />

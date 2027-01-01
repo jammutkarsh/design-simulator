@@ -14,6 +14,17 @@ describe("capacity derivation", () => {
     expect(deriveCapacity("fargate", { size: "0.25 vCPU" }).maxQPS).toBe(1250);
   });
 
+  it("scales ElastiCache with node type, including burstable baselines", () => {
+    // r6g scales by vCPU; t3 nodes are all 2 vCPU but sustain only their
+    // burstable baseline, so each size must still change the capacity.
+    expect(deriveCapacity("elasticache", { size: "cache.r6g.large" }).maxQPS).toBe(100000);
+    expect(deriveCapacity("elasticache", { size: "cache.r6g.xlarge" }).maxQPS).toBe(200000);
+    expect(deriveCapacity("elasticache", { size: "cache.t3.micro" }).maxQPS).toBe(10000); // 2 vCPU x 10%
+    expect(deriveCapacity("elasticache", { size: "cache.t3.small" }).maxQPS).toBe(20000); // 2 vCPU x 20%
+    // The default (cache.r6g.large) must still match the catalog figure.
+    expect(deriveCapacity("elasticache", defaultConfig("elasticache")).maxQPS).toBe(100000);
+  });
+
   it("uses provisioned units where AWS defines them exactly", () => {
     // Not estimates: one DynamoDB capacity unit IS one request/second, and a
     // Kinesis shard IS 1,000 records/second.

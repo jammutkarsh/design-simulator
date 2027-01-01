@@ -40,6 +40,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const setRegion = useAppStore((s) => s.setRegion);
   const nodeDetailsVisible = useAppStore((s) => s.nodeDetailsVisible);
   const toggleNodeDetails = useAppStore((s) => s.toggleNodeDetails);
+  const costEnabled = useAppStore((s) => s.costEnabled);
+  const setCostEnabled = useAppStore((s) => s.setCostEnabled);
 
   return (
     <ModalShell
@@ -126,6 +128,30 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <span className={`${switchTrack} ${nodeDetailsVisible ? "bg-cyan-500" : "bg-zinc-700"}`}>
               <span
                 className={`${switchThumb} ${nodeDetailsVisible ? "left-[13px]" : "left-0.5"}`}
+              />
+            </span>
+          </button>
+        </section>
+
+        {/* Cost estimation */}
+        <section>
+          <button
+            onClick={() => setCostEnabled(!costEnabled)}
+            role="switch"
+            aria-checked={costEnabled}
+            className="flex w-full items-center gap-2.5 text-left"
+          >
+            <Gauge className="h-3.5 w-3.5 text-zinc-400" />
+            <span className="flex-1">
+              <span className="block text-xs font-medium text-zinc-200">Cost estimation</span>
+              <span className="block text-[11px] text-zinc-500">
+                Show the Cost section in the right panel. Instance types always
+                drive capacity (RPS) — this only toggles the bill estimate.
+              </span>
+            </span>
+            <span className={`${switchTrack} ${costEnabled ? "bg-cyan-500" : "bg-zinc-700"}`}>
+              <span
+                className={`${switchThumb} ${costEnabled ? "left-[13px]" : "left-0.5"}`}
               />
             </span>
           </button>

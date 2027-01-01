@@ -25,6 +25,10 @@ interface AppState {
   nodeDetailsVisible: boolean;
   /** Lock the canvas viewport: no pan, zoom, drag, or selection changes. */
   canvasLocked: boolean;
+  /** Show the Cost section in the right panel. Off by default — bill
+   *  estimates are a distraction while learning; instance types still drive
+   *  capacity whether or not the cost report is visible. */
+  costEnabled: boolean;
   activeLeftTab: "components" | "problems" | "learn";
   activeRightTab: "properties" | "simulation" | "score" | "capacity" | "cost" | "tradeoffs" | "ai-mentor";
   toast: ToastData | null;
@@ -44,6 +48,7 @@ interface AppState {
   toggleNodeDetails: () => void;
   setNodeDetailsVisible: (visible: boolean) => void;
   toggleCanvasLock: () => void;
+  setCostEnabled: (enabled: boolean) => void;
   setLeftSidebarOpen: (open: boolean) => void;
   setActiveLeftTab: (tab: AppState["activeLeftTab"]) => void;
   setActiveRightTab: (tab: AppState["activeRightTab"]) => void;
@@ -64,6 +69,7 @@ export const useAppStore = create<AppState>()(
       rightPanelOpen: true,
       nodeDetailsVisible: false,
       canvasLocked: false,
+      costEnabled: false,
       activeLeftTab: "components",
       activeRightTab: "properties",
       toast: null,
@@ -88,6 +94,7 @@ export const useAppStore = create<AppState>()(
       toggleNodeDetails: () =>
         set((s) => ({ nodeDetailsVisible: !s.nodeDetailsVisible })),
       toggleCanvasLock: () => set((s) => ({ canvasLocked: !s.canvasLocked })),
+      setCostEnabled: (costEnabled) => set({ costEnabled }),
       setNodeDetailsVisible: (visible) => set({ nodeDetailsVisible: visible }),
       setLeftSidebarOpen: (open) => set({ leftSidebarOpen: open }),
       setActiveLeftTab: (tab) => set({ activeLeftTab: tab }),
@@ -120,6 +127,7 @@ export const useAppStore = create<AppState>()(
         theme: state.theme,
         nodeDetailsVisible: state.nodeDetailsVisible,
         region: state.region,
+        costEnabled: state.costEnabled,
         // Persisted so picking a problem or learning-path entry never dumps
         // the user back on the Components section after a reload.
         activeLeftTab: state.activeLeftTab,

@@ -122,6 +122,37 @@ describe("cost estimation", () => {
     expect(cdn!.detail).toContain("26.3B requests");
   });
 
+  it("scales request and transfer lines by the average-load factor", () => {
+    const nodes = [testNode("cdn", "cloudfront"), testNode("app", "ec2")];
+    const sim = runSimulation(nodes, [testEdge("cdn", "app")], 10000, 1);
+    const full = estimateCost(nodes, sim.nodeMetrics, "us-east-1", 1);
+    const tenth = estimateCost(nodes, sim.nodeMetrics, "us-east-1", 0.2);
+
+    const transferOf = (b: ReturnType<typeof estimateCost>) =>
+      b.lines.filter((l) => l.dimension === "transfer" || l.dimension === "requests");
+    const totalTransfer = (b: ReturnType<typeof estimateCost>) =>
+      transferOf(b).reduce((s, l) => s + l.monthly, 0);
+
+    expect(totalTransfer(tenth)).toBeCloseTo(totalTransfer(full) * 0.2, 0);
+
+    // Instance hours are provisioned regardless of load — unaffected.
+    const instanceOf = (b: ReturnType<typeof estimateCost>) =>
+      b.lines.find((l) => l.dimension === "instances")?.monthly ?? 0;
+    expect(instanceOf(tenth)).toBeCloseTo(instanceOf(full), 6);
+
+    // The detail text scales with the factor too (20% -> 5.3B requests).
+    const cdnLine = tenth.lines.find((l) => l.label === "CloudFront");
+    expect(cdnLine?.detail).toContain("5.3B requests");
+  });
+
+  it("defaults the factor to 1 (peak sustained) so existing numbers never change silently", () => {
+    const nodes = [testNode("cdn", "cloudfront"), testNode("app", "ec2")];
+    const sim = runSimulation(nodes, [testEdge("cdn", "app")], 10000, 1);
+    const explicit = estimateCost(nodes, sim.nodeMetrics, "us-east-1", 1);
+    const implicit = estimateCost(nodes, sim.nodeMetrics, "us-east-1");
+    expect(implicit.monthlyTotal).toBeCloseTo(explicit.monthlyTotal, 6);
+  });
+
   it("sorts line items with the largest first", () => {
     const nodes = [
       testNode("small", "ec2", { config: { size: "m5.large" } }),
