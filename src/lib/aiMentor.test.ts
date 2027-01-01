@@ -111,7 +111,7 @@ describe("envMentorSettings", () => {
 describe("trimHistory", () => {
   it("keeps the tail of the conversation and never drops the streaming message", () => {
     const history = Array.from({ length: 30 }, (_, i) => ({
-      role: (i % 2 === 0 ? "user" : "assistant") as const,
+      role: (i % 2 === 0 ? "user" : "assistant") as "user" | "assistant",
       content: `m${i}`,
     }));
     const trimmed = trimHistory(history, 24);

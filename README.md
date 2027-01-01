@@ -393,22 +393,25 @@ Open **http://localhost:3000** — that's it. Everything runs client-side; your 
 
 ## 🚀 Deploying
 
-The app is a fully static, client-only bundle — no server, no API routes, no database. `npm run build` writes it to **`out/`**, which any static host will serve as-is.
+The app ships to **Cloudflare Pages** through [OpenNext](https://opennext.js.org/cloudflare) (`@opennextjs/cloudflare`), which compiles it into a Workers bundle. The app logic stays 100% client-side — OpenNext just serves the pages and assets.
 
-### GitHub Pages
+### Cloudflare Pages (git-connected)
 
-[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds and publishes on every push to `main`. Enable it once under **Settings → Pages → Build and deployment → Source: GitHub Actions**; nothing else to configure.
+1. Dashboard → **Workers & Pages → Create → Pages → Connect to Git** → pick this repo, production branch `minimal`.
+2. Framework preset: **Next.js (OpenNext)**. The platform runs `opennextjs-cloudflare build` and deploys the bundle.
+3. Optional AI-mentor defaults (baked at build time): set `NEXT_PUBLIC_AI_PROVIDER`, `NEXT_PUBLIC_AI_BASE_URL`, `NEXT_PUBLIC_AI_MODEL`, and `NEXT_PUBLIC_AI_API_KEY` in **Settings → Environment variables** (see `.env.example`). Prefer leaving the key empty and pasting it in the app instead — `NEXT_PUBLIC_*` values ship in the client bundle, so only set the key if the site is locked behind Cloudflare Access.
+4. Lock the site to just you: **Zero Trust → Access → Applications → Self-hosted**, allow your email.
 
-A Pages *project* site is served from `/<repo>/` rather than the domain root, so the workflow passes the base path reported by `actions/configure-pages` into the build:
+### Local preview / deploy
 
-| Variable | Effect |
-|----------|--------|
-| `NEXT_PUBLIC_BASE_PATH` | Next's `basePath`/`assetPrefix`, and the prefix `assetPath()` applies to `public/` URLs |
-| `NEXT_PUBLIC_SITE_URL` | Absolute base for the Open Graph image URL |
+```bash
+npm run preview   # opennextjs-cloudflare build + local workerd preview
+npm run deploy    # opennextjs-cloudflare build + deploy to Workers
+```
 
-Both default to empty / `localhost:3000`, so local builds and root deployments need no environment at all. Add a custom domain or move to a user/org site and `configure-pages` reports an empty base path — the build follows with no edit.
+`wrangler.jsonc` and `open-next.config.ts` are intentionally binding-free (default in-memory cache), so the Pages preset needs no R2 or Images provisioning.
 
-> **Writing UI code:** any hand-written path into `public/` must go through `assetPath()` from [`src/lib/assetPath.ts`](src/lib/assetPath.ts). Next rewrites the URLs it owns (`_next/*`, static imports), but not a string you build yourself or a raw `<img src>` — those 404 under a base path.
+> **Writing UI code:** any hand-written path into `public/` must go through `assetPath()` from [`src/lib/assetPath.ts`](src/lib/assetPath.ts) — Next rewrites the URLs it owns (`_next/*`, static imports), but never a string you build yourself or a raw `<img src>`.
 
 ---
 
