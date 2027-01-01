@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
@@ -334,6 +334,17 @@ function PropertiesTab() {
   const selectedNodeId = useCanvasStore((s) => s.selectedNodeId);
   const selectedEdgeId = useCanvasStore((s) => s.selectedEdgeId);
   const nodes = useCanvasStore((s) => s.nodes);
+  const propsRef = useRef<HTMLDivElement>(null);
+
+  // Clicking something on the canvas means "show me THIS" — scroll straight
+  // to the selected item's properties, past the problem sections above it.
+  useEffect(() => {
+    if (!selectedNodeId && !selectedEdgeId) return;
+    const t = setTimeout(() => {
+      propsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [selectedNodeId, selectedEdgeId]);
   const deleteNode = useCanvasStore((s) => s.deleteNode);
   const tabs = useCanvasStore((s) => s.tabs);
   const activeTabId = useCanvasStore((s) => s.activeTabId);
@@ -392,7 +403,9 @@ function PropertiesTab() {
 
       <Separator className="bg-zinc-800" />
 
-      {/* Selected node properties */}
+      {/* Selected item properties — when the user picks something on the
+          canvas, the panel scrolls straight here, past the problem sections. */}
+      <div ref={propsRef} className="scroll-mt-2">
       {selectedNode && selectedNode.type === "text" ? (
         <div className="space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
@@ -506,6 +519,7 @@ function PropertiesTab() {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
