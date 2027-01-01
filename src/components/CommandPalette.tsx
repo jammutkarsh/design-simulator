@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { useReactFlow, type Node } from "@xyflow/react";
 import {
   Search, Play, Trophy, Save, FolderOpen, GraduationCap, Download,
-  Trash2, Box, Puzzle, CornerDownLeft, HelpCircle, Settings, Sparkles,
+  Trash2, Undo2, Redo2, Box, Puzzle, CornerDownLeft, HelpCircle, Settings, Sparkles,
 } from "lucide-react";
 import { SYSTEM_COMPONENTS } from "@/data/components";
 import { componentSearchText } from "@/data/searchAliases";
@@ -104,6 +104,8 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
 
   const { screenToFlowPosition } = useReactFlow();
   const addNode = useCanvasStore((s) => s.addNode);
+  const undo = useCanvasStore((s) => s.undo);
+  const redo = useCanvasStore((s) => s.redo);
   const setSelectedProblem = useAppStore((s) => s.setSelectedProblem);
   const setActiveLeftTab = useAppStore((s) => s.setActiveLeftTab);
   const showToast = useAppStore((s) => s.showToast);
@@ -156,6 +158,8 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
       { id: "act-interview", group: "Actions", label: "Start practice interview", icon: GraduationCap, run: a.onStartInterview },
       { id: "act-save", group: "Actions", label: "Save design", hint: "⌘S", icon: Save, run: a.onSave },
       { id: "act-load", group: "Actions", label: "Load design", hint: "⌘O", icon: FolderOpen, run: a.onLoad },
+      { id: "act-undo", group: "Actions", label: "Undo", hint: "⌘Z", icon: Undo2, run: undo },
+      { id: "act-redo", group: "Actions", label: "Redo", hint: "⌘⇧Z", icon: Redo2, run: redo },
       { id: "act-clear", group: "Actions", label: "Clear canvas", icon: Trash2, run: a.onClear },
       { id: "act-settings", group: "Actions", label: "Open settings", icon: Settings, run: a.onOpenSettings },
     ];
@@ -183,7 +187,7 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
       searchText: componentSearchText(c),
     }));
     return [...actionItems, ...problemItems, ...componentItems];
-  }, [actions, customProblems, allComponents, setSelectedProblem, setActiveLeftTab, showToast, addComponent]);
+  }, [actions, customProblems, allComponents, setSelectedProblem, setActiveLeftTab, showToast, addComponent, undo, redo]);
 
   const q = query.trim();
   const grouped = q === "";
