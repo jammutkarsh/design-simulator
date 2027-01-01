@@ -85,12 +85,17 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
   const activeRightTab = useAppStore((s) => s.activeRightTab);
   const setActiveRightTab = useAppStore((s) => s.setActiveRightTab);
   const costEnabled = useAppStore((s) => s.costEnabled);
+  const capacityEnabled = useAppStore((s) => s.capacityEnabled);
   const [dropdownOpen, setDropdownOpen] = useState(false);
 
-  // Cost is optional — off until enabled in Settings. If it was the active
-  // section when disabled, fall back to Props rather than showing a blank.
-  const sections = RIGHT_SECTIONS.filter((s) => s.value !== "cost" || costEnabled);
-  const effectiveTab = activeRightTab === "cost" && !costEnabled ? "properties" : activeRightTab;
+  // Cost and Capacity are optional — off until enabled in Settings. If either
+  // was the active section when disabled, fall back to Props.
+  const sections = RIGHT_SECTIONS.filter(
+    (s) => (s.value !== "cost" || costEnabled) && (s.value !== "capacity" || capacityEnabled),
+  );
+  const disabledFallback =
+    (activeRightTab === "cost" && !costEnabled) || (activeRightTab === "capacity" && !capacityEnabled);
+  const effectiveTab = disabledFallback ? "properties" : activeRightTab;
   const activeLabel =
     RIGHT_SECTIONS.find((s) => s.value === effectiveTab)?.label ?? "Props";
 

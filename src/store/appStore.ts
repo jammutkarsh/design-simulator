@@ -29,6 +29,9 @@ interface AppState {
    *  estimates are a distraction while learning; instance types still drive
    *  capacity whether or not the cost report is visible. */
   costEnabled: boolean;
+  /** Show the Capacity section in the right panel. Off by default — capacity
+   *  math is already shown per node in the Props panel. */
+  capacityEnabled: boolean;
   activeLeftTab: "components" | "problems" | "learn";
   activeRightTab: "properties" | "simulation" | "score" | "capacity" | "cost" | "tradeoffs" | "ai-mentor";
   toast: ToastData | null;
@@ -49,6 +52,7 @@ interface AppState {
   setNodeDetailsVisible: (visible: boolean) => void;
   toggleCanvasLock: () => void;
   setCostEnabled: (enabled: boolean) => void;
+  setCapacityEnabled: (enabled: boolean) => void;
   setLeftSidebarOpen: (open: boolean) => void;
   setActiveLeftTab: (tab: AppState["activeLeftTab"]) => void;
   setActiveRightTab: (tab: AppState["activeRightTab"]) => void;
@@ -70,6 +74,7 @@ export const useAppStore = create<AppState>()(
       nodeDetailsVisible: false,
       canvasLocked: false,
       costEnabled: false,
+      capacityEnabled: false,
       activeLeftTab: "components",
       activeRightTab: "properties",
       toast: null,
@@ -95,6 +100,7 @@ export const useAppStore = create<AppState>()(
         set((s) => ({ nodeDetailsVisible: !s.nodeDetailsVisible })),
       toggleCanvasLock: () => set((s) => ({ canvasLocked: !s.canvasLocked })),
       setCostEnabled: (costEnabled) => set({ costEnabled }),
+      setCapacityEnabled: (capacityEnabled) => set({ capacityEnabled }),
       setNodeDetailsVisible: (visible) => set({ nodeDetailsVisible: visible }),
       setLeftSidebarOpen: (open) => set({ leftSidebarOpen: open }),
       setActiveLeftTab: (tab) => set({ activeLeftTab: tab }),
@@ -128,6 +134,7 @@ export const useAppStore = create<AppState>()(
         nodeDetailsVisible: state.nodeDetailsVisible,
         region: state.region,
         costEnabled: state.costEnabled,
+        capacityEnabled: state.capacityEnabled,
         // Persisted so picking a problem or learning-path entry never dumps
         // the user back on the Components section after a reload.
         activeLeftTab: state.activeLeftTab,

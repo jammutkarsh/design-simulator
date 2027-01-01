@@ -42,6 +42,8 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const toggleNodeDetails = useAppStore((s) => s.toggleNodeDetails);
   const costEnabled = useAppStore((s) => s.costEnabled);
   const setCostEnabled = useAppStore((s) => s.setCostEnabled);
+  const capacityEnabled = useAppStore((s) => s.capacityEnabled);
+  const setCapacityEnabled = useAppStore((s) => s.setCapacityEnabled);
 
   return (
     <ModalShell
@@ -128,6 +130,30 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <span className={`${switchTrack} ${nodeDetailsVisible ? "bg-cyan-500" : "bg-zinc-700"}`}>
               <span
                 className={`${switchThumb} ${nodeDetailsVisible ? "left-[13px]" : "left-0.5"}`}
+              />
+            </span>
+          </button>
+        </section>
+
+        {/* Capacity calculator */}
+        <section>
+          <button
+            onClick={() => setCapacityEnabled(!capacityEnabled)}
+            role="switch"
+            aria-checked={capacityEnabled}
+            className="flex w-full items-center gap-2.5 text-left"
+          >
+            <Gauge className="h-3.5 w-3.5 text-zinc-400" />
+            <span className="flex-1">
+              <span className="block text-xs font-medium text-zinc-200">Capacity calculator</span>
+              <span className="block text-[11px] text-zinc-500">
+                Show the Capacity section in the right panel. The per-node
+                capacity arithmetic is already visible in Props.
+              </span>
+            </span>
+            <span className={`${switchTrack} ${capacityEnabled ? "bg-cyan-500" : "bg-zinc-700"}`}>
+              <span
+                className={`${switchThumb} ${capacityEnabled ? "left-[13px]" : "left-0.5"}`}
               />
             </span>
           </button>
