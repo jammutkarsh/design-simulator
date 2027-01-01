@@ -15,6 +15,8 @@ const SHORTCUTS: Array<{ keys: string; action: string }> = [
   { keys: "⌘ S", action: "Save design" },
   { keys: "⌘ ⇧ S", action: "Score design" },
   { keys: "⌘ O", action: "Load design" },
+  { keys: "⌘ Z", action: "Undo" },
+  { keys: "⌘ ⇧ Z", action: "Redo" },
   { keys: "⌘ E", action: "Export as PNG" },
   { keys: "⌘ K", action: "Command palette" },
   { keys: "⌫", action: "Delete selected node/edge" },

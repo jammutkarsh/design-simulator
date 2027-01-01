@@ -386,6 +386,7 @@ Open **http://localhost:3000** — that's it. Everything runs client-side; your 
 |----------|--------|---|----------|--------|
 | `Ctrl/⌘ + Enter` | Run simulation | | `Ctrl/⌘ + S` | Save design |
 | `Ctrl/⌘ + Shift + S` | Score design | | `Ctrl/⌘ + O` | Load design |
+| `Ctrl/⌘ + Z` | Undo | | `Ctrl/⌘ + Shift + Z` | Redo |
 | `Ctrl/⌘ + E` | Export as PNG | | `Ctrl/⌘ + K` | Command palette |
 | `Delete` | Remove selected node/edge | | `Escape` | Deselect |
 
