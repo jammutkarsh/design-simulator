@@ -16,13 +16,40 @@ returns a token. The agent connects to the Worker's `/mcp` endpoint and calls
 `get_design(token)` — the same minimal contract, now served from the database
 instead of a local file.
 
-- Endpoint (deployed): `https://systemforge-mcp.jammutkarsh.workers.dev/mcp`
-- Share API: `POST https://systemforge-mcp.jammutkarsh.workers.dev/share`
+- Endpoint: `https://system-design.utkarshchourasia.in/mcp` (Worker routes
+  `/mcp*` and `/share` on the site's own domain; everything else stays on
+  Pages. `systemforge-mcp.jammutkarsh.workers.dev` also works.)
+- Share API: `POST https://system-design.utkarshchourasia.in/share`
 - Table: `designs(token TEXT PRIMARY KEY, data TEXT /* envelope JSON blob */,
   created_at INTEGER)`, rows pruned by the daily cron after 7 days.
-- The website's button requires `NEXT_PUBLIC_AGENT_API_URL` set on the Pages
-  build (e.g. `https://systemforge-mcp.jammutkarsh.workers.dev`). Unset, the
-  button is hidden.
+- Site variables (build): `NEXT_PUBLIC_AGENT_API_URL =
+  https://system-design.utkarshchourasia.in` and `NEXT_PUBLIC_AGENT_TOKEN`
+  (the shared token). Unset, the button is hidden.
+
+### Shared-token auth
+
+One bearer token protects both surfaces, same pattern as the rest of the
+projects:
+
+- **Worker:** plain variable `SHARED_TOKEN` (Workers & Pages →
+  systemforge-mcp → Settings → Variables and Secrets → add as **Variable**,
+  not secret). `keep_vars: true` means deploys never wipe it. Empty =
+  auth disabled.
+- **Site:** `NEXT_PUBLIC_AGENT_TOKEN` with the same value — the share button
+  sends it as `Authorization: Bearer <token>`.
+- **Agent client:** pass the same header in the MCP config (OpenCode):
+
+```json
+{
+  "mcp": {
+    "systemforge-design": {
+      "type": "remote",
+      "url": "https://system-design.utkarshchourasia.in/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
 
 Deploy / migrate:
 
@@ -30,26 +57,6 @@ Deploy / migrate:
 npm run deploy:mcp                  # syncs content JSONs + deploys the worker
 npx wrangler d1 migrations apply systemforge-designs --remote  # on schema change
 ```
-
-Client config (OpenCode):
-
-```json
-{
-  "mcp": {
-    "systemforge-design": {
-      "type": "remote",
-      "url": "https://systemforge-mcp.jammutkarsh.workers.dev/mcp"
-    }
-  }
-}
-```
-
-> Auth: the deployed endpoint is currently open (reads are gated only by the
-> unguessable share token). To require your Cloudflare login, put the Worker
-> behind Zero Trust Access with a Google IdP policy and wire the handler's
-> `authContext` via `getMcpAuthContext()` — agents then do a one-time browser
-> OAuth login. `/share` can stay outside the Access policy so the website can
-> still post designs.
 
 ## Local flavour (stdio)
 

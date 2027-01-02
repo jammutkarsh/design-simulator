@@ -224,9 +224,12 @@ export async function shareDesignWithAgent(
 ): Promise<{ token: string; mcpUrl: string }> {
   const base = process.env.NEXT_PUBLIC_AGENT_API_URL;
   if (!base) throw new Error("NEXT_PUBLIC_AGENT_API_URL is not configured");
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  const agentToken = process.env.NEXT_PUBLIC_AGENT_TOKEN;
+  if (agentToken) headers.authorization = `Bearer ${agentToken}`;
   const res = await fetch(`${base.replace(/\/$/, "")}/share`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers,
     body: JSON.stringify(buildEnvelope(nodes, edges, problemName, strokes)),
   });
   if (!res.ok) {

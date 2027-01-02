@@ -11,10 +11,18 @@
       "database_id": "1392038b-5bf9-4738-9c52-caac7d497bd6"
     }
   ],
-  "migrations": [
+  "vars": {
+    "SHARED_TOKEN": ""
+  },
+  "keep_vars": true,
+  "routes": [
     {
-      "tag": "v1",
-      "directory": "migrations"
+      "pattern": "system-design.utkarshchourasia.in/mcp*",
+      "zone_name": "utkarshchourasia.in"
+    },
+    {
+      "pattern": "system-design.utkarshchourasia.in/share",
+      "zone_name": "utkarshchourasia.in"
     }
   ],
   "triggers": {

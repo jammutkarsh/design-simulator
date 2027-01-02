@@ -21,6 +21,9 @@ import defaultsJson from "./content/defaults.json";
 
 interface Env {
   DB: D1Database;
+  /** Shared bearer token. Empty = auth disabled (dev). Set via the dashboard
+   *  as a plain variable; keep_vars prevents deploys from wiping it. */
+  SHARED_TOKEN?: string;
 }
 
 const CONTENT: Content = {
@@ -35,6 +38,20 @@ function newToken(): string {
 }
 
 const RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Constant-time bearer check. Passes when SHARED_TOKEN is unset/empty. */
+function authorized(request: Request, env: Env): boolean {
+  const expected = env.SHARED_TOKEN;
+  if (!expected) return true;
+  const header = request.headers.get("Authorization") ?? "";
+  const provided = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (provided.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < provided.length; i++) {
+    diff |= provided.charCodeAt(i) ^ expected.charCodeAt(i);
+  }
+  return diff === 0;
+}
 
 function createServer(env: Env): McpServer {
   const server = new McpServer({
@@ -114,6 +131,11 @@ function createServer(env: Env): McpServer {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    // Shared-token gate on both surfaces (matches the site's other projects).
+    if (!authorized(request, env)) {
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
 
     // Write path — the website POSTs the same envelope it exports.
     if (url.pathname === "/share" && request.method === "POST") {
