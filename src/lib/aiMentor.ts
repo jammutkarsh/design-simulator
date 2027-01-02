@@ -5,6 +5,7 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import { runSimulation } from "@/engine/simulator";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
+import { resolveComponentId } from "@/data/conceptMap";
 import { rolesOf } from "@/scoring/concepts";
 
 /**
@@ -154,7 +155,10 @@ export function computeHitRateSensitivity(
   const componentNodes = nodes.filter((n) => n.type !== "text") as Node<ComponentNodeData>[];
   const zeroed: Node<ComponentNodeData>[] = componentNodes.map((n) => {
     const componentId = String((n.data as { componentId?: unknown })?.componentId ?? "");
-    const hasHitRate = (SERVICE_CONFIG[componentId]?.params ?? []).some(
+    // Through the concept bridge: a legacy generic id (e.g. "cache") is a real
+    // cache to the simulator and must be one here too.
+    const resolvedId = resolveComponentId(componentId);
+    const hasHitRate = (SERVICE_CONFIG[resolvedId]?.params ?? []).some(
       (p) => p.id === "cacheHitRate",
     );
     if (!hasHitRate) return n;
@@ -240,13 +244,17 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
 
   // Cache assumptions — the numbers below all rest on these.
   const cacheNodes = nodes.filter((n) =>
-    (SERVICE_CONFIG[n.componentId]?.params ?? []).some((p) => p.id === "cacheHitRate"),
+    (SERVICE_CONFIG[resolveComponentId(n.componentId)]?.params ?? []).some(
+      (p) => p.id === "cacheHitRate",
+    ),
   );
   if (cacheNodes.length > 0) {
     lines.push("");
     lines.push("CACHE ASSUMPTIONS:");
     for (const n of cacheNodes) {
-      const param = SERVICE_CONFIG[n.componentId]?.params.find((p) => p.id === "cacheHitRate");
+      const param = SERVICE_CONFIG[resolveComponentId(n.componentId)]?.params.find(
+        (p) => p.id === "cacheHitRate",
+      );
       const configured = n.config?.cacheHitRate;
       const pct =
         typeof configured === "number" ? configured : Number(param?.default ?? 0);

@@ -1,8 +1,9 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { NodeMetrics, NodeStatus, SimulationResult, Traffic } from "@/types/simulation";
-import { SERVICE_CONFIG, defaultConfig } from "@/data/serviceConfig";
-import { resolveComponentId } from "@/data/conceptMap";
+import { SERVICE_CONFIG } from "@/data/serviceConfig";
+import { effectiveCapacity, viewOf } from "@/data/nodeView";
+import { isCacheableTarget, isLoadBalancer } from "@/data/semantics";
 import {
   UTILIZATION_WARNING,
   UTILIZATION_CRITICAL,
@@ -10,7 +11,6 @@ import {
   LATENCY_SPIKE_MULTIPLIER,
 } from "./constants";
 import { entryIds, longestPathLatency, prepareGraph } from "./designGraph";
-import { isCacheableTarget, isLoadBalancer } from "@/data/semantics";
 
 const ZERO: Traffic = { reads: 0, writes: 0 };
 const total = (t: Traffic): number => t.reads + t.writes;
@@ -28,11 +28,10 @@ const add = (a: Traffic, b: Traffic): Traffic => ({
  * read-heavy design, and the one candidates most often hand-wave.
  */
 function cacheHitRate(node: Node<ComponentNodeData>): number {
-  const id = resolveComponentId(node.data.componentId);
-  const spec = SERVICE_CONFIG[id];
+  const view = viewOf(node.data);
+  const spec = SERVICE_CONFIG[view.resolvedId];
   if (!spec?.params.some((p) => p.id === "cacheHitRate")) return 0;
-  const configured = node.data.config?.cacheHitRate;
-  const pct = typeof configured === "number" ? configured : Number(defaultConfig(id).cacheHitRate ?? 0);
+  const pct = Number(view.config.cacheHitRate ?? 0);
   return Math.min(1, Math.max(0, pct / 100));
 }
 
@@ -42,12 +41,10 @@ function cacheHitRate(node: Node<ComponentNodeData>): number {
  * Returns 1 when the service has no replica parameter, so nothing changes.
  */
 function readCapacityMultiplier(node: Node<ComponentNodeData>): number {
-  const id = resolveComponentId(node.data.componentId);
-  const spec = SERVICE_CONFIG[id];
+  const view = viewOf(node.data);
+  const spec = SERVICE_CONFIG[view.resolvedId];
   if (!spec?.params.some((p) => p.id === "readReplicas")) return 1;
-  const configured = node.data.config?.readReplicas;
-  const replicas =
-    typeof configured === "number" ? configured : Number(defaultConfig(id).readReplicas ?? 0);
+  const replicas = Number(view.config.readReplicas ?? 0);
   return 1 + Math.max(0, replicas);
 }
 
@@ -74,17 +71,6 @@ function computeLatency(baseLatency: number, utilization: number): number {
   return baseLatency;
 }
 
-/** Sanitize a raw maxQPS spec: finite positive number, otherwise 0. */
-function sanitizeMaxQPS(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0;
-}
-
-/** Sanitize a raw replicas spec: integer >= 1 (NaN/negative/fractional inputs clamp to 1). */
-function sanitizeReplicas(value: unknown): number {
-  const n = typeof value === "number" && Number.isFinite(value) ? Math.floor(value) : 1;
-  return Math.max(1, n);
-}
-
 export function runSimulation(
   nodes: Node<ComponentNodeData>[],
   edges: Edge[],
@@ -99,10 +85,7 @@ export function runSimulation(
   // Sanitized effective capacity per node (maxQPS * replicas)
   const capacity = new Map<string, number>();
   for (const node of nodes) {
-    capacity.set(
-      node.id,
-      sanitizeMaxQPS(node.data.maxQPS) * sanitizeReplicas(node.data.replicas)
-    );
+    capacity.set(node.id, effectiveCapacity(node.data));
   }
 
   // Build adjacency and in-degree maps.

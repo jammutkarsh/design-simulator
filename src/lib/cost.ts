@@ -2,9 +2,10 @@ import type { Node } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { NodeMetrics } from "@/types/simulation";
 import { INSTANCE_HOURLY, REGION_MULTIPLIER, PRICING } from "@/data/pricing";
-import { SERVICE_CONFIG, defaultConfig } from "@/data/serviceConfig";
+import { SERVICE_CONFIG } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
 import { isFreeService } from "@/data/semantics";
+import { viewOf } from "@/data/nodeView";
 
 /** Billable hours in an average month (AWS convention). */
 const HOURS_PER_MONTH = 730;
@@ -37,8 +38,7 @@ export interface CostBreakdown {
 }
 
 function cfg(node: Node<ComponentNodeData>): Record<string, string | number | boolean> {
-  const id = resolveComponentId(node.data.componentId);
-  return { ...defaultConfig(id), ...(node.data.config ?? {}) };
+  return viewOf(node.data).config;
 }
 
 /** Requests per month implied by a node's delivered traffic, scaled by the

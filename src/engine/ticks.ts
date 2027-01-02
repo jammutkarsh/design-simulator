@@ -3,6 +3,7 @@ import type { ComponentNodeData } from "@/store/canvasStore";
 import type { NodeMetrics, SimulationResult } from "@/types/simulation";
 import { runSimulation } from "@/engine/simulator";
 import { isOutageExempt, isQueue as isQueueService } from "@/data/semantics";
+import { effectiveCapacity } from "@/data/nodeView";
 
 /**
  * Time-stepped simulation.
@@ -255,9 +256,7 @@ export function runTickedSimulation(
 
 /** Effective capacity of a node as configured: maxQPS x replicas. */
 function deriveNodeCapacity(node: Node<ComponentNodeData>): number {
-  const q = Number(node.data.maxQPS);
-  const r = Math.max(1, Number(node.data.replicas) || 1);
-  return Number.isFinite(q) && q > 0 ? q * r : 0;
+  return effectiveCapacity(node.data);
 }
 
 /** Entry-ish nodes keep serving during an outage — the outage hits consumers. */
