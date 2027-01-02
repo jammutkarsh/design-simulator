@@ -22,15 +22,21 @@ import { SERVICE_CONFIG, deriveCapacity, defaultConfig } from "../src/data/servi
 import { INSTANCE_FAMILIES } from "../src/data/instanceFamilies";
 import {
   FREE_SERVICES,
+  countsAsDataStoreTarget,
+  countsAsStorage,
   isCache,
+  isCacheableTarget,
+  isComputeCategory,
   isDurableStore,
   isEdgeService,
   isLoadBalancer,
   isOutageExempt,
   isQueue,
+  isTaskScheduler,
 } from "../src/data/semantics";
 import { SERVICE_BILLING } from "../src/data/billing";
 import { MANUAL_PRICES } from "../src/data/manualPricing";
+import { INTERVIEW_DATA } from "../src/data/interviewData";
 
 const root = process.cwd();
 const errors: string[] = [];
@@ -190,18 +196,6 @@ for (const id of UNKNOWN_AVAILABILITY) {
 // datastores with no consumer, and nodes orphaned by rewiring.
 // Queues, streams, and routing/fan-out services all invoke or are drained by a
 // consumer; none of them writes to a datastore itself.
-const QUEUE_OR_STREAM = new Set([
-  "message-queue", "stream-processor", "msk", "sqs", "kinesis",
-  "notification-service", "sns",
-  "pub-sub", "eventbridge",
-  "task-scheduler", "eventbridge-scheduler",
-]);
-const DATASTORES = new Set([
-  "nosql-db", "sql-db", "object-storage", "search", "timeseries-db",
-  "sharded-counter", "notification-service", "task-scheduler", "graph-db",
-  "data-warehouse", "geospatial-index",
-  "dynamodb", "rds", "s3", "opensearch", "timestream", "redshift", "neptune",
-]);
 
 for (const p of PROBLEMS) {
   const ids = p.referenceSolution.nodes.map((n) => n.componentId);
@@ -212,8 +206,13 @@ for (const p of PROBLEMS) {
   }
 
   // 11. A queue or stream never writes to a datastore itself — a consumer does.
+  // Predicates, not hand-copied id sets: the sets this check once maintained
+  // are pinned extensions of the semantics module now.
   for (const e of p.referenceSolution.edges) {
-    if (QUEUE_OR_STREAM.has(e.source) && DATASTORES.has(e.target)) {
+    if (
+      (isQueue(e.source) || isTaskScheduler(e.source)) &&
+      countsAsDataStoreTarget(e.target)
+    ) {
       errors.push(
         `problems.ts: "${p.id}" wires ${e.source} -> ${e.target} with no consumer between`,
       );
@@ -319,6 +318,26 @@ const pinnedSemantics: Record<string, readonly string[]> = {
   isCache: ["elasticache"],
   isEdgeService: ["alb", "nlb", "api-gateway", "cloudfront", "amplify"],
   isOutageExempt: ["route53", "cloudfront", "alb", "nlb"],
+  isTaskScheduler: ["eventbridge-scheduler", "step-functions"],
+  countsAsDataStoreTarget: [
+    "athena", "aurora", "documentdb", "dynamodb", "efs", "elasticache", "emr",
+    "eventbridge", "eventbridge-scheduler", "geospatial-index", "glue",
+    "neptune", "opensearch", "rds", "redshift", "s3", "ses", "sharded-counter",
+    "sns", "step-functions", "timestream",
+  ],
+  isCacheableTarget: [
+    "athena", "aurora", "backup", "documentdb", "dynamodb", "efs", "elasticache",
+    "emr", "firehose", "fsx", "glue", "kinesis", "msk", "neptune", "opensearch",
+    "rds", "redshift", "s3", "timestream",
+  ],
+  countsAsStorage: [
+    "aurora", "backup", "documentdb", "dynamodb", "efs", "elasticache", "fsx",
+    "neptune", "rds", "s3", "timestream",
+  ],
+  isComputeCategory: [
+    "amplify", "app-runner", "auto-scaling", "batch", "beanstalk", "custom",
+    "ec2", "ecr", "ecs", "eks", "fargate", "lambda", "lightsail",
+  ],
 };
 const semanticsFns: Record<string, (id: string) => boolean> = {
   isLoadBalancer,
@@ -327,6 +346,11 @@ const semanticsFns: Record<string, (id: string) => boolean> = {
   isCache,
   isEdgeService,
   isOutageExempt,
+  isTaskScheduler,
+  countsAsDataStoreTarget,
+  isCacheableTarget,
+  countsAsStorage,
+  isComputeCategory,
 };
 for (const [name, expected] of Object.entries(pinnedSemantics)) {
   const actual = SYSTEM_COMPONENTS
@@ -384,6 +408,23 @@ for (const [key, entry] of Object.entries(CONCEPT_LIBRARY)) {
     errors.push(
       `conceptLibrary.ts: key "${key}" holds an entry whose componentId is "${entry.componentId}"`,
     );
+  }
+}
+
+// --- 25. Every problem ↔ interview-data pairing must be complete ---
+// CLAUDE.md: "Every problem must have an entry in interviewData.ts". The
+// reverse also holds — an interview entry for a problem that does not exist
+// is orphaned content the interview flow can never show.
+const problemIds = new Set(PROBLEMS.map((p) => p.id));
+const interviewIds = new Set(INTERVIEW_DATA.map((d) => d.problemId));
+for (const id of problemIds) {
+  if (!interviewIds.has(id)) {
+    errors.push(`interviewData.ts: problem "${id}" has no interview entry`);
+  }
+}
+for (const id of interviewIds) {
+  if (!problemIds.has(id)) {
+    errors.push(`interviewData.ts: "${id}" has no matching problem`);
   }
 }
 

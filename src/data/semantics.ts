@@ -49,6 +49,27 @@ const EDGE_ROLES: ReadonlySet<Concept> = new Set([
 /** Roles that stay up during the outage scenario — ingress the client reaches first. */
 const OUTAGE_EXEMPT_ROLES: ReadonlySet<Concept> = new Set(["dns", "cdn", "load-balancer"]);
 
+/** Roles that schedule work rather than carry it — the topology checker's "needs a consumer" question. */
+const TASK_SCHEDULER_ROLES: ReadonlySet<Concept> = new Set(["task-scheduler"]);
+
+/**
+ * Roles that constitute a datastore in the topology rules: a queue or stream
+ * wired straight into one of these must be flagged — a consumer does the write.
+ */
+const DATASTORE_TARGET_ROLES: ReadonlySet<Concept> = new Set([
+  "nosql-db",
+  "sql-db",
+  "object-storage",
+  "search",
+  "timeseries-db",
+  "sharded-counter",
+  "notification-service",
+  "task-scheduler",
+  "graph-db",
+  "data-warehouse",
+  "geospatial-index",
+]);
+
 function anyRole(componentId: string, roles: ReadonlySet<Concept>): boolean {
   const r = rolesOf(componentId);
   for (const concept of roles) {
@@ -104,6 +125,16 @@ export function isOutageExempt(componentId: string): boolean {
   const r = rolesOf(componentId);
   if (r.has("app-server")) return false;
   return anyRole(componentId, OUTAGE_EXEMPT_ROLES);
+}
+
+/** Does this service schedule work instead of carrying it (EventBridge Scheduler, Step Functions)? */
+export function isTaskScheduler(componentId: string): boolean {
+  return anyRole(componentId, TASK_SCHEDULER_ROLES);
+}
+
+/** Is this service a datastore in the topology rules' sense — a queue wired into it needs a consumer? */
+export function countsAsDataStoreTarget(componentId: string): boolean {
+  return anyRole(componentId, DATASTORE_TARGET_ROLES);
 }
 
 /** Can a cache plausibly sit in front of this service (datastore categories)? */
