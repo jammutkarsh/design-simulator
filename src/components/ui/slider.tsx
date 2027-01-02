@@ -34,10 +34,12 @@ function Slider({
     >
       {/* Track background */}
       <div className="relative h-1.5 w-full rounded-full bg-zinc-800">
-        {/* Filled track */}
+        {/* Filled track — the native thumb travels inside an inset equal to half
+            its 16px width, so the fill must match that travel exactly or the
+            dot detaches from the fill at low/high values. */}
         <div
           className="absolute h-full rounded-full bg-cyan-500"
-          style={{ width: `${percentage}%` }}
+          style={{ left: 8, width: `calc((100% - 16px) * ${percentage} / 100)` }}
         />
       </div>
       {/* Native range input — fully visible, styled */}
@@ -53,7 +55,11 @@ function Slider({
         }}
         className={cn(
           "absolute inset-0 m-0 h-full w-full cursor-pointer appearance-none bg-transparent",
-          "[&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-cyan-500 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:hover:scale-110 [&::-webkit-slider-thumb]:active:scale-95",
+          // The runnable track is 0-height (invisible), and Chrome anchors the
+          // thumb's TOP at the track's center — so the thumb hangs below the
+          // visual track. Pull it back up by half the thumb height. Firefox
+          // centers the thumb on the track itself and needs no offset.
+          "[&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:-mt-2 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-cyan-500 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-sm [&::-webkit-slider-thumb]:transition-transform [&::-webkit-slider-thumb]:hover:scale-110 [&::-webkit-slider-thumb]:active:scale-95",
           "[&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:appearance-none [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-cyan-500 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-sm",
           "[&::-webkit-slider-runnable-track]:h-0 [&::-webkit-slider-runnable-track]:appearance-none",
           "[&::-moz-range-track]:h-0 [&::-moz-range-track]:appearance-none",
