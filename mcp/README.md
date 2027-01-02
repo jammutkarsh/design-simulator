@@ -99,7 +99,7 @@ OpenCode (`opencode.json`):
 | input | |
 |---|---|
 | local: `path` | Absolute path to a design JSON exported from SystemForge |
-| deployed: `token` | Token returned by the website's share action |
+| deployed: `id` (optional) | Design id from `list_designs`; omit for the most recently shared design |
 
 Returns:
 
@@ -142,6 +142,11 @@ Returns:
 - `config` contains only values that differ from the service defaults.
 - `vendor` is the vendor the app resolves concepts against (constant `aws` until the GCP/Azure switch ships).
 - Node ids are re-keyed `n1..nN` in array order; edges reference the new ids.
+
+### `list_designs`
+
+No input. Lists the designs shared from the website, newest first — `id`,
+`name`, `problemId`, `nodeCount`, `edgeCount`, `sharedAt`.
 
 ### `list_problems`
 

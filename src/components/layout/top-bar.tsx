@@ -104,7 +104,7 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
   }, [currentProblem]);
 
   // Send the current design to the deployed MCP worker: the design lands in
-  // D1 as a JSON blob and comes back as a token + MCP URL for an agent.
+  // D1 as a JSON blob and the agent fetches it with the shared token.
   const agentApiBase = process.env.NEXT_PUBLIC_AGENT_API_URL;
   const handleShareWithAgent = useCallback(async () => {
     setFileOpen(false);
@@ -116,11 +116,8 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
       return;
     }
     try {
-      const { token, mcpUrl } = await shareDesignWithAgent(nodes, edges, name, strokes);
-      await navigator.clipboard?.writeText(mcpUrl).catch(() => {});
-      useAppStore
-        .getState()
-        .showToast(`Design shared — token ${token}. MCP URL copied.`, "success");
+      await shareDesignWithAgent(nodes, edges, name, strokes);
+      useAppStore.getState().showToast("Design shared with your agent", "success");
     } catch (err) {
       useAppStore
         .getState()

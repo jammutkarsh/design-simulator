@@ -64,23 +64,33 @@ function createServer(env: Env): McpServer {
     {
       title: "Get design and question",
       description:
-        "Fetch a design that was shared from the SystemForge website by its token. " +
+        "Fetch a design shared from the SystemForge website. With no id, returns the " +
+        "most recently shared design; pass an id from list_designs for an older one. " +
         "Returns a minimal, vendor-neutral view of the design plus the interview " +
         "question it was built for. Coordinates, icons, internal ids, and default " +
         "config values are stripped.",
       inputSchema: {
-        token: z.string().describe("The token returned by the website's share action."),
+        id: z
+          .string()
+          .optional()
+          .describe("The design's id from list_designs. Omit for the latest design."),
       },
     },
-    async ({ token }) => {
-      const row = await env.DB.prepare(
-        "SELECT data FROM designs WHERE token = ?",
-      )
-        .bind(token)
-        .first<string>("data");
+    async ({ id }) => {
+      const row = id
+        ? await env.DB.prepare("SELECT data FROM designs WHERE token = ?")
+            .bind(id)
+            .first<string>("data")
+        : await env.DB.prepare("SELECT data FROM designs ORDER BY created_at DESC LIMIT 1")
+            .first<string>("data");
       if (!row) {
         return {
-          content: [{ type: "text" as const, text: `No design found for token "${token}"` }],
+          content: [
+            {
+              type: "text" as const,
+              text: id ? `No design found for id "${id}"` : "No designs have been shared yet",
+            },
+          ],
           isError: true,
         };
       }
@@ -100,6 +110,49 @@ function createServer(env: Env): McpServer {
           isError: true,
         };
       }
+    },
+  );
+
+  server.registerTool(
+    "list_designs",
+    {
+      title: "List shared designs",
+      description:
+        "List the designs shared from the website, newest first: id, name, problem, " +
+        "node/edge counts, and when they were shared. Pass an id to get_design to " +
+        "fetch one; omit the id to fetch the latest.",
+      inputSchema: {},
+    },
+    async () => {
+      const rows = await env.DB.prepare(
+        "SELECT token, data, created_at FROM designs ORDER BY created_at DESC LIMIT 20",
+      ).all<{ token: string; data: string; created_at: number }>();
+      const designs = (rows.results ?? []).map((r) => {
+        let name = "";
+        let problemId: string | null = null;
+        let nodeCount = 0;
+        let edgeCount = 0;
+        try {
+          const env2 = parseEnvelope(r.data);
+          name = env2.name ?? "";
+          problemId = env2.problemId ?? null;
+          nodeCount = env2.nodes?.length ?? 0;
+          edgeCount = env2.edges?.length ?? 0;
+        } catch {
+          // keep zeros for unparseable rows
+        }
+        return {
+          id: r.token,
+          name,
+          problemId,
+          nodeCount,
+          edgeCount,
+          sharedAt: new Date(r.created_at).toISOString(),
+        };
+      });
+      return {
+        content: [{ type: "text" as const, text: JSON.stringify(designs, null, 2) }],
+      };
     },
   );
 
