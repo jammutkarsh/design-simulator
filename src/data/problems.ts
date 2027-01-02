@@ -79,7 +79,7 @@ export const PROBLEMS: Problem[] = [
     referenceSolution: {
       nodes: [
         { componentId: "dns", x: 100, y: 250, why: "Entry point. Resolves the short domain and splits traffic by path: redirects to the CDN, API calls to the load balancer." },
-        { componentId: "cdn", x: 300, y: 100, why: "Absorbs the 100:1 read flood. A 301 redirect served from the edge never reaches your servers, so redirects scale without app capacity." },
+        { componentId: "cdn", x: 300, y: 100, why: "Absorbs the 100:1 read flood. A 301 redirect served from the edge never reaches your servers, so redirects scale without app capacity. Cache misses fall through to the app servers." },
         { componentId: "load-balancer", x: 300, y: 250, why: "Spreads API traffic across app servers so the write and lookup path scales horizontally instead of bottlenecking on one host." },
         { componentId: "waf", x: 300, y: 400, why: "Stops scripted abuse like spam URL creation and phishing campaigns before it reaches app logic; also the natural place for rate limits." },
         { componentId: "app-server", x: 500, y: 250, why: "Stateless API tier with create-short-URL and lookup handlers. Stateless means it scales out behind the load balancer on demand." },
@@ -91,6 +91,8 @@ export const PROBLEMS: Problem[] = [
       edges: [
         { source: "dns", target: "load-balancer" },
         { source: "dns", target: "cdn" },
+        // The CDN's miss path: cache misses pay the origin round trip.
+        { source: "cdn", target: "app-server" },
         { source: "load-balancer", target: "waf" },
         { source: "waf", target: "app-server" },
         { source: "app-server", target: "cache" },
