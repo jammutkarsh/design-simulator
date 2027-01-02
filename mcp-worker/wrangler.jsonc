@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "systemforge-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "systemforge-designs",
+      "database_id": "1392038b-5bf9-4738-9c52-caac7d497bd6"
+    }
+  ],
+  "migrations": [
+    {
+      "tag": "v1",
+      "directory": "migrations"
+    }
+  ],
+  "triggers": {
+    "crons": ["0 3 * * *"]
+  }
+}

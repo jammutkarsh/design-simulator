@@ -21,6 +21,7 @@ import {
   MoreHorizontal,
   Loader2,
   Settings,
+  Share2,
 } from "lucide-react";
 import { useAppStore } from "@/store/appStore";
 import { useCanvasStore } from "@/store/canvasStore";
@@ -28,7 +29,7 @@ import { useSimulationStore } from "@/store/simulationStore";
 import { usePenStore } from "@/store/penStore";
 import { PROBLEMS } from "@/data/problems";
 import { useCustomProblemsStore } from "@/store/customProblemsStore";
-import { exportAsPng, exportAsSvg, exportAsJSON } from "@/lib/exportCanvas";
+import { exportAsPng, exportAsSvg, exportAsJSON, shareDesignWithAgent } from "@/lib/exportCanvas";
 import { ConfirmDialog } from "@/components/dialogs/ConfirmDialog";
 import { PenToolbar } from "@/components/canvas/PenToolbar";
 import { InterviewIndicator } from "@/components/interview/InterviewIndicator";
@@ -100,6 +101,31 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
     }
     exportAsJSON(nodes, edges, name, strokes);
     useAppStore.getState().showToast("Exported as JSON", "success");
+  }, [currentProblem]);
+
+  // Send the current design to the deployed MCP worker: the design lands in
+  // D1 as a JSON blob and comes back as a token + MCP URL for an agent.
+  const agentApiBase = process.env.NEXT_PUBLIC_AGENT_API_URL;
+  const handleShareWithAgent = useCallback(async () => {
+    setFileOpen(false);
+    const name = currentProblem?.title ?? "design";
+    const { nodes, edges } = useCanvasStore.getState();
+    const { strokes } = usePenStore.getState();
+    if (nodes.length === 0 && strokes.length === 0) {
+      useAppStore.getState().showToast("Nothing to share", "info");
+      return;
+    }
+    try {
+      const { token, mcpUrl } = await shareDesignWithAgent(nodes, edges, name, strokes);
+      await navigator.clipboard?.writeText(mcpUrl).catch(() => {});
+      useAppStore
+        .getState()
+        .showToast(`Design shared — token ${token}. MCP URL copied.`, "success");
+    } catch (err) {
+      useAppStore
+        .getState()
+        .showToast(err instanceof Error ? err.message : "Share failed", "error");
+    }
   }, [currentProblem]);
 
   // Keyboard shortcut: Ctrl/Cmd+E → Export as PNG
@@ -334,6 +360,19 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
                   <FileJson className="h-3.5 w-3.5" />
                   Export as JSON
                 </button>
+
+                {agentApiBase && (
+                  <>
+                    <div className="my-1 h-px bg-zinc-800" />
+                    <button
+                      onClick={handleShareWithAgent}
+                      className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+                    >
+                      <Share2 className="h-3.5 w-3.5" />
+                      Send to agent
+                    </button>
+                  </>
+                )}
               </div>
             </>
           )}

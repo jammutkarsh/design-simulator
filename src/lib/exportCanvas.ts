@@ -199,6 +199,43 @@ export async function exportAsSvg(problemName: string): Promise<void> {
   triggerDownload(dataUrl, filename);
 }
 
+/** The design envelope shared by file export, saved designs, and the agent share. */
+export function buildEnvelope(nodes: Node[], edges: Edge[], problemName: string, strokes: Stroke[] = []) {
+  return {
+    schemaVersion: 1,
+    name: problemName,
+    problemId: useAppStore.getState().selectedProblemId ?? null,
+    nodes: serializeNodes(nodes),
+    edges: serializeEdges(edges),
+    strokes,
+  };
+}
+
+/**
+ * POSTs the current design to the deployed MCP worker, which stores it in D1
+ * and returns a token + the MCP URL an agent should connect to. No-op when
+ * NEXT_PUBLIC_AGENT_API_URL is not configured (the share button is hidden).
+ */
+export async function shareDesignWithAgent(
+  nodes: Node[],
+  edges: Edge[],
+  problemName: string,
+  strokes: Stroke[] = []
+): Promise<{ token: string; mcpUrl: string }> {
+  const base = process.env.NEXT_PUBLIC_AGENT_API_URL;
+  if (!base) throw new Error("NEXT_PUBLIC_AGENT_API_URL is not configured");
+  const res = await fetch(`${base.replace(/\/$/, "")}/share`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(buildEnvelope(nodes, edges, problemName, strokes)),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Share failed (${res.status}): ${body.slice(0, 200)}`);
+  }
+  return (await res.json()) as { token: string; mcpUrl: string };
+}
+
 export function exportAsJSON(
   nodes: Node[],
   edges: Edge[],
@@ -208,18 +245,7 @@ export function exportAsJSON(
   const filename = `${slugify(problemName)}-hld-${getTimestamp()}.json`;
   // Same envelope as savedDesignsStore.exportDesign so both import paths
   // (LoadDialog import + saved-design export) accept both files.
-  const payload = JSON.stringify(
-    {
-      schemaVersion: 1,
-      name: problemName,
-      problemId: useAppStore.getState().selectedProblemId ?? null,
-      nodes: serializeNodes(nodes),
-      edges: serializeEdges(edges),
-      strokes,
-    },
-    null,
-    2
-  );
+  const payload = JSON.stringify(buildEnvelope(nodes, edges, problemName, strokes), null, 2);
   const blob = new Blob([payload], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   triggerDownload(url, filename);

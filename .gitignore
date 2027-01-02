@@ -46,3 +46,6 @@ next-env.d.ts
 .open-next/
 .wrangler/
 .dev.vars
+
+# synced into the worker at deploy time (npm run deploy:mcp)
+mcp-worker/src/content/

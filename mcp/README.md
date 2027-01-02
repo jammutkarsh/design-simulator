@@ -1,14 +1,75 @@
 # SystemForge design-context MCP
 
-A local MCP server that hands a more capable agent the **interview question** and a **minimal, vendor-neutral view of a design** — nothing else.
+A local MCP server (stdio) and a deployed MCP server (Cloudflare Workers +
+D1, Streamable HTTP) that hand a more capable agent the **interview
+question** and a **minimal, vendor-neutral view of a design** — nothing else.
 
-The server reads only JSON (`problems.json`, `vendors.json`, `components.json`, `defaults.json`). No TypeScript executes at serve time.
+The contract is shared: `mcp-worker/src/contract.ts` is the single source;
+`mcp/server.ts` (local) and `mcp-worker/src/index.ts` (deployed) both consume
+it, so the two flavours can never drift.
 
-## Run
+## Deployed flavour (recommended)
+
+The website's **File ▸ Send to agent** POSTs the current design to the
+Worker's `/share` endpoint, which stores it in **D1** as a JSON blob and
+returns a token. The agent connects to the Worker's `/mcp` endpoint and calls
+`get_design(token)` — the same minimal contract, now served from the database
+instead of a local file.
+
+- Endpoint (deployed): `https://systemforge-mcp.jammutkarsh.workers.dev/mcp`
+- Share API: `POST https://systemforge-mcp.jammutkarsh.workers.dev/share`
+- Table: `designs(token TEXT PRIMARY KEY, data TEXT /* envelope JSON blob */,
+  created_at INTEGER)`, rows pruned by the daily cron after 7 days.
+- The website's button requires `NEXT_PUBLIC_AGENT_API_URL` set on the Pages
+  build (e.g. `https://systemforge-mcp.jammutkarsh.workers.dev`). Unset, the
+  button is hidden.
+
+Deploy / migrate:
+
+```bash
+npm run deploy:mcp                  # syncs content JSONs + deploys the worker
+npx wrangler d1 migrations apply systemforge-designs --remote  # on schema change
+```
+
+Client config (OpenCode):
+
+```json
+{
+  "mcp": {
+    "systemforge-design": {
+      "type": "remote",
+      "url": "https://systemforge-mcp.jammutkarsh.workers.dev/mcp"
+    }
+  }
+}
+```
+
+> Auth: the deployed endpoint is currently open (reads are gated only by the
+> unguessable share token). To require your Cloudflare login, put the Worker
+> behind Zero Trust Access with a Google IdP policy and wire the handler's
+> `authContext` via `getMcpAuthContext()` — agents then do a one-time browser
+> OAuth login. `/share` can stay outside the Access policy so the website can
+> still post designs.
+
+## Local flavour (stdio)
 
 ```bash
 npm run mcp          # stdio transport
 npm run mcp:defaults # regenerate defaults.json after adding config params
+```
+
+OpenCode (`opencode.json`):
+
+```json
+{
+  "mcp": {
+    "systemforge-design": {
+      "type": "local",
+      "command": ["npm", "run", "mcp"],
+      "cwd": "/path/to/system-design-simulator"
+    }
+  }
+}
 ```
 
 ## Tools
@@ -17,7 +78,8 @@ npm run mcp:defaults # regenerate defaults.json after adding config params
 
 | input | |
 |---|---|
-| `path` | Absolute path to a design JSON exported from SystemForge (File ▸ Export as JSON) |
+| local: `path` | Absolute path to a design JSON exported from SystemForge |
+| deployed: `token` | Token returned by the website's share action |
 
 Returns:
 
@@ -77,37 +139,6 @@ No input. Returns `[{ "id", "title", "difficulty" }]` for all 39 questions.
 | default config values | dropped — only what the user changed remains |
 | problem `hints`, reference solution | dropped — coach the student, not the reviewer |
 | edge defaults | `protocol` omitted when `http`, `async` omitted when `false`, empty labels omitted |
-
-## Client config
-
-OpenCode (`opencode.json`):
-
-```json
-{
-  "$schema": "https://opencode.ai/config.json",
-  "mcp": {
-    "systemforge-design": {
-      "type": "local",
-      "command": ["npm", "run", "mcp"],
-      "cwd": "/path/to/system-design-simulator"
-    }
-  }
-}
-```
-
-Claude Desktop (`claude_desktop_config.json`):
-
-```json
-{
-  "mcpServers": {
-    "systemforge-design": {
-      "command": "npm",
-      "args": ["run", "mcp"],
-      "cwd": "/path/to/system-design-simulator"
-    }
-  }
-}
-```
 
 ## The data contract underneath
 
