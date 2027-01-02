@@ -1,6 +1,6 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
-import type { ScoreResult, ScoringGraph } from "@/types/scoring";
+import type { ScoreResult, ScoringGraph, VerdictTier } from "@/types/scoring";
 import type { NodeMetrics } from "@/types/simulation";
 import { prepareGraph, reachableFrom } from "@/engine/designGraph";
 import { scoreScalability } from "./rules/scalability";
@@ -9,12 +9,13 @@ import { scoreLatency } from "./rules/latency";
 import { scoreCost } from "./rules/cost";
 import { scoreTradeoffs } from "./rules/tradeoffs";
 
-function getVerdict(total: number): { verdict: string; verdictColor: string } {
-  if (total >= 86) return { verdict: "Architect Level", verdictColor: "text-emerald-400" };
-  if (total >= 71) return { verdict: "Excellent", verdictColor: "text-cyan-600 dark:text-cyan-400" };
-  if (total >= 51) return { verdict: "Good", verdictColor: "text-blue-400" };
-  if (total >= 31) return { verdict: "Decent", verdictColor: "text-amber-400" };
-  return { verdict: "Needs Work", verdictColor: "text-rose-400" };
+/** Map a total to its verdict and tier. Exported so tests pin the thresholds. */
+export function verdictTierOf(total: number): { verdict: string; tier: VerdictTier } {
+  if (total >= 86) return { verdict: "Architect Level", tier: "architect" };
+  if (total >= 71) return { verdict: "Excellent", tier: "excellent" };
+  if (total >= 51) return { verdict: "Good", tier: "good" };
+  if (total >= 31) return { verdict: "Decent", tier: "decent" };
+  return { verdict: "Needs Work", tier: "needs-work" };
 }
 
 /**
@@ -68,7 +69,7 @@ export function scoreDesign(
       total: 0,
       categories: [],
       verdict: "Empty Canvas",
-      verdictColor: "text-zinc-500",
+      tier: "empty",
       summary: "Add components to the canvas to get a score.",
     };
   }
@@ -90,7 +91,7 @@ export function scoreDesign(
 
   const rawTotal = categories.reduce((sum, c) => sum + c.score, 0);
   const total = Math.max(0, Math.min(rawTotal, 100));
-  const { verdict, verdictColor } = getVerdict(total);
+  const { verdict, tier } = verdictTierOf(total);
 
   const totalFeedback = categories.flatMap((c) => c.feedback);
   const summary =
@@ -98,5 +99,5 @@ export function scoreDesign(
       ? "Outstanding system design! All criteria met."
       : `${totalFeedback.length} suggestion${totalFeedback.length > 1 ? "s" : ""} for improvement.`;
 
-  return { total, categories, verdict, verdictColor, summary };
+  return { total, categories, verdict, tier, summary };
 }

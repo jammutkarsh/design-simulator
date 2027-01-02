@@ -22,10 +22,20 @@ export interface CategoryScore {
   passed: string[];
 }
 
+/** Score tiers — the domain concept; presentation derives from this in the UI. */
+export type VerdictTier =
+  | "architect"
+  | "excellent"
+  | "good"
+  | "decent"
+  | "needs-work"
+  | "empty";
+
 export interface ScoreResult {
   total: number; // 0-100
   categories: CategoryScore[];
   verdict: string;
-  verdictColor: string;
+  /** Tier the total falls into — colors stay on the UI side of the seam. */
+  tier: VerdictTier;
   summary: string;
 }

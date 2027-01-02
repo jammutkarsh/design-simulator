@@ -8,7 +8,7 @@ describe("simulation store", () => {
     useSimulationStore.setState({
       config: { requestsPerSec: 25000, scenario: "spike", autoscaling: false, retryRate: 0.5, readRatio: 0.7 },
       result: { nodeMetrics: new Map(), totalLatencyMs: 1, bottleneckNodes: [], throughput: 1, timestamp: 1, warnings: [], series: [], scenario: "spike", retryStorm: false },
-      scoreResult: { total: 10, categories: [], verdict: "x", verdictColor: "#000", summary: "" },
+      scoreResult: { total: 10, categories: [], verdict: "x", tier: "needs-work", summary: "" },
       showScore: true,
       isRunning: false,
     });

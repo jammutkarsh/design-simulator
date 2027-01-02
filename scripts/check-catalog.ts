@@ -17,7 +17,6 @@ import {
 } from "../src/data/regionAvailability";
 import { PROBLEMS } from "../src/data/problems";
 import { CONCEPT_LIBRARY } from "../src/data/conceptLibrary";
-import { INTERVIEW_DATA } from "../src/data/interviewData";
 import { validateConnection, SERVICE_PORTS } from "../src/data/connectionRules";
 import { SERVICE_CONFIG, deriveCapacity, defaultConfig } from "../src/data/serviceConfig";
 import { INSTANCE_FAMILIES } from "../src/data/instanceFamilies";

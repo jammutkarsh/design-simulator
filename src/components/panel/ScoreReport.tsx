@@ -7,7 +7,7 @@ import { Separator } from "@/components/ui/separator";
 import { CheckCircle2, AlertCircle, ChevronDown, ChevronRight, Trophy } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useSimulationStore } from "@/store/simulationStore";
-import type { CategoryScore } from "@/types/scoring";
+import type { CategoryScore, VerdictTier } from "@/types/scoring";
 
 /** Animate a number from 0 → target over ~1s, synced with the ring sweep. */
 function useCountUp(target: number, durationMs = 1000) {
@@ -94,31 +94,52 @@ function CategorySection({ category, index = 0 }: { category: CategoryScore; ind
   );
 }
 
-const VERDICT_BORDER: Record<string, string> = {
-  "text-emerald-400": "border-emerald-400/30",
-  "text-cyan-600 dark:text-cyan-400": "border-cyan-600/30 dark:border-cyan-400/30",
-  "text-blue-400": "border-blue-400/30",
-  "text-amber-400": "border-amber-400/30",
-  "text-rose-400": "border-rose-400/30",
-  "text-zinc-500": "border-zinc-500/30",
+/**
+ * The single tier → presentation map. The scorer owns the thresholds and
+ * emits a tier; everything a tier looks like lives here, so a color change
+ * never crosses the scoring seam and the ring uses the same tier as the badge.
+ */
+const TIER_STYLES: Record<
+  VerdictTier,
+  { text: string; border: string; bg: string; ring: [string, string] }
+> = {
+  architect: {
+    text: "text-emerald-400",
+    border: "border-emerald-400/30",
+    bg: "bg-emerald-400/5",
+    ring: ["#059669", "#34d399"],
+  },
+  excellent: {
+    text: "text-cyan-600 dark:text-cyan-400",
+    border: "border-cyan-600/30 dark:border-cyan-400/30",
+    bg: "bg-cyan-600/5 dark:bg-cyan-400/5",
+    ring: ["#0891b2", "#22d3ee"],
+  },
+  good: {
+    text: "text-blue-400",
+    border: "border-blue-400/30",
+    bg: "bg-blue-400/5",
+    ring: ["#2563eb", "#60a5fa"],
+  },
+  decent: {
+    text: "text-amber-400",
+    border: "border-amber-400/30",
+    bg: "bg-amber-400/5",
+    ring: ["#d97706", "#fbbf24"],
+  },
+  "needs-work": {
+    text: "text-rose-400",
+    border: "border-rose-400/30",
+    bg: "bg-rose-400/5",
+    ring: ["#dc2626", "#f87171"],
+  },
+  empty: {
+    text: "text-zinc-500",
+    border: "border-zinc-500/30",
+    bg: "bg-zinc-500/5",
+    ring: ["#71717a", "#a1a1aa"],
+  },
 };
-
-const VERDICT_BG: Record<string, string> = {
-  "text-emerald-400": "bg-emerald-400/5",
-  "text-cyan-600 dark:text-cyan-400": "bg-cyan-600/5 dark:bg-cyan-400/5",
-  "text-blue-400": "bg-blue-400/5",
-  "text-amber-400": "bg-amber-400/5",
-  "text-rose-400": "bg-rose-400/5",
-  "text-zinc-500": "bg-zinc-500/5",
-};
-
-function verdictBorderClass(verdictColor: string): string {
-  return VERDICT_BORDER[verdictColor] ?? "border-zinc-500/30";
-}
-
-function verdictBgClass(verdictColor: string): string {
-  return VERDICT_BG[verdictColor] ?? "bg-zinc-500/5";
-}
 
 export function ScoreReport() {
   const scoreResult = useSimulationStore((s) => s.scoreResult);
@@ -144,6 +165,8 @@ export function ScoreReport() {
     .flatMap((c) => c.feedback)
     .slice(0, 3);
 
+  const tierStyles = TIER_STYLES[scoreResult.tier];
+
   return (
     <ScrollArea className="h-full">
       <div className="space-y-4 p-1 pb-8">
@@ -160,17 +183,13 @@ export function ScoreReport() {
               const circumference = 2 * Math.PI * radius;
               const progress = (scoreResult.total / 100) * circumference;
               // Tier-tinted gradient (base → lighter sheen) gives the ring depth
-              const tier =
-                scoreResult.total >= 71 ? ["#059669", "#34d399"] :
-                scoreResult.total >= 51 ? ["#0891b2", "#22d3ee"] :
-                scoreResult.total >= 31 ? ["#d97706", "#fbbf24"] :
-                ["#dc2626", "#f87171"];
+              const ring = tierStyles.ring;
               return (
                 <svg width="96" height="96" className="-rotate-90">
                   <defs>
                     <linearGradient id="scoreRing" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor={tier[0]} />
-                      <stop offset="100%" stopColor={tier[1]} />
+                      <stop offset="0%" stopColor={ring[0]} />
+                      <stop offset="100%" stopColor={ring[1]} />
                     </linearGradient>
                   </defs>
                   <circle cx="48" cy="48" r={radius} fill="none" stroke="rgb(39,39,42)" strokeWidth="6" />
@@ -182,7 +201,7 @@ export function ScoreReport() {
                     initial={{ strokeDashoffset: circumference }}
                     animate={{ strokeDashoffset: circumference - progress }}
                     transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
-                    style={{ filter: `drop-shadow(0 0 6px ${tier[1]}66)` }}
+                    style={{ filter: `drop-shadow(0 0 6px ${ring[1]}66)` }}
                   />
                 </svg>
               );
@@ -197,7 +216,7 @@ export function ScoreReport() {
 
           <Badge
             variant="outline"
-            className={`${scoreResult.verdictColor} ${verdictBorderClass(scoreResult.verdictColor)} ${verdictBgClass(scoreResult.verdictColor)} px-3 py-0.5 text-xs font-semibold`}
+            className={`${tierStyles.text} ${tierStyles.border} ${tierStyles.bg} px-3 py-0.5 text-xs font-semibold`}
           >
             {scoreResult.verdict}
           </Badge>

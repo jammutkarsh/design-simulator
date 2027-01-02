@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { scoreDesign } from "@/scoring/scorer";
+import { scoreDesign, verdictTierOf } from "@/scoring/scorer";
 import { PROBLEMS } from "@/data/problems";
 import { buildReferenceGraph } from "@/lib/loadReference";
 import { testNode, testEdge } from "@/engine/testFixtures";
@@ -85,5 +85,23 @@ describe("connectivity", () => {
 
   it("handles an empty canvas without throwing", () => {
     expect(scoreDesign([], []).total).toBeGreaterThanOrEqual(0);
+    expect(scoreDesign([], []).tier).toBe("empty");
+  });
+});
+
+describe("verdict tiers", () => {
+  it.each([
+    [100, "architect"],
+    [86, "architect"],
+    [85, "excellent"],
+    [71, "excellent"],
+    [70, "good"],
+    [51, "good"],
+    [50, "decent"],
+    [31, "decent"],
+    [30, "needs-work"],
+    [0, "needs-work"],
+  ] as const)("total %i lands in tier %s", (total, tier) => {
+    expect(verdictTierOf(total).tier).toBe(tier);
   });
 });

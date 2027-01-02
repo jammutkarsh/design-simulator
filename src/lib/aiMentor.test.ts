@@ -417,7 +417,7 @@ describe("buildDesignSnapshot", () => {
       { category: "Scalability", score: 9, maxScore: 20, feedback: ["Add a cache."], passed: [] },
     ],
     verdict: "Decent",
-    verdictColor: "#000",
+    tier: "decent" as const,
     summary: "ok",
   };
 
