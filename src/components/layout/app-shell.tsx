@@ -215,8 +215,16 @@ export function AppShell() {
 
   // Practice interview starts immediately — no setup dialog. The user clicked
   // the button, so they want practice mode: start the timer and surface the
-  // phase guide in the right panel.
+  // phase guide in the right panel. If the active tab is the model answer
+  // (auto-opened on problem selection), switch to the user's own design so
+  // the Requirements phase doesn't show the solution. The Reference toggle
+  // still works during the interview if they want to peek.
   const handleStartInterview = useCallback(() => {
+    const canvas = useCanvasStore.getState();
+    const activeTab = canvas.tabs.find((t) => t.id === canvas.activeTabId);
+    if (activeTab && activeTab.id.startsWith("ref-")) {
+      canvas.switchTab("my-design");
+    }
     useInterviewStore.getState().startInterview();
     const app = useAppStore.getState();
     if (isMobile) {
