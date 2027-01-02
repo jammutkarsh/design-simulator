@@ -2,6 +2,7 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
 import { rolesOf, nodeIs } from "@/scoring/concepts";
+import { hopDepth, prepareGraph } from "@/engine/designGraph";
 
 // Point budget (max 20): CDN 3 + cache-before-DB 4 + hop count 4 + DNS 1 +
 // async offloading 4 + load balancer 2 + low-latency store 2 = 20
@@ -79,7 +80,8 @@ export function scoreLatency(
   }
 
   // Minimal hops on the synchronous request path (4 pts; async edges excluded)
-  const { depth: maxDepth, cyclic } = computeMaxDepth(nodes, edges);
+  const syncGraph = prepareGraph(nodes, edges, { sync: true });
+  const { depth: maxDepth, cyclic } = hopDepth(nodes, syncGraph.syncAdjacency, syncGraph.syncInDegree);
   if (cyclic) {
     feedback.push(
       "Your design contains a cycle — requests could loop forever, so the hop count can't be credited. Break the cycle (for example, make the back-edge asynchronous via a queue) to earn these points."
@@ -155,64 +157,4 @@ export function scoreLatency(
   }
 
   return { category: "Latency", score, maxScore: 20, feedback, passed };
-}
-
-/**
- * Longest chain of synchronous hops. Async edges (queues, notifications,
- * monitoring) are excluded — they aren't user-facing latency. Edges touching
- * unknown nodes (text annotations) are ignored, and parallel edges deduped.
- * If a cycle prevents full processing, depth is reported as the worst case
- * (every node serialized) and flagged so the rule doesn't award hop bonuses.
- */
-function computeMaxDepth(
-  nodes: Node<ComponentNodeData>[],
-  edges: Edge[]
-): { depth: number; cyclic: boolean } {
-  const nodeIds = new Set(nodes.map((n) => n.id));
-  const adjacency = new Map<string, string[]>();
-  const inDegree = new Map<string, number>();
-  for (const node of nodes) {
-    adjacency.set(node.id, []);
-    inDegree.set(node.id, 0);
-  }
-  const seen = new Set<string>();
-  for (const edge of edges) {
-    if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) continue;
-    if (edge.data?.async === true) continue; // async hops aren't user-facing latency
-    const key = `${edge.source}->${edge.target}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    adjacency.get(edge.source)!.push(edge.target);
-    inDegree.set(edge.target, (inDegree.get(edge.target) ?? 0) + 1);
-  }
-
-  // Topological sort (Kahn's algorithm) — process each node only after all predecessors
-  const dist = new Map<string, number>();
-  const remaining = new Map(inDegree);
-  const queue: string[] = [];
-
-  for (const node of nodes) {
-    if ((remaining.get(node.id) ?? 0) === 0) {
-      queue.push(node.id);
-      dist.set(node.id, 1);
-    }
-  }
-
-  let head = 0;
-  while (head < queue.length) {
-    const id = queue[head++];
-    for (const child of adjacency.get(id) ?? []) {
-      const newDist = (dist.get(id) ?? 1) + 1;
-      if (newDist > (dist.get(child) ?? 0)) dist.set(child, newDist);
-      const newDeg = (remaining.get(child) ?? 1) - 1;
-      remaining.set(child, newDeg);
-      if (newDeg === 0) queue.push(child);
-    }
-  }
-
-  if (head < nodes.length) {
-    // Some nodes never resolved — there's a cycle; assume worst-case depth.
-    return { depth: nodes.length, cyclic: true };
-  }
-  return { depth: Math.max(0, ...dist.values()), cyclic: false };
 }

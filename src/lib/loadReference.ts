@@ -3,6 +3,7 @@ import type { Problem } from "@/types/problem";
 import { getComponentById } from "@/data/componentLookup";
 import { useCanvasStore, type ComponentNodeData } from "@/store/canvasStore";
 import { useAppStore } from "@/store/appStore";
+import { layoutDepthMap, prepareGraph } from "@/engine/designGraph";
 
 /**
  * Build canvas nodes + edges for a problem's reference solution.
@@ -138,41 +139,12 @@ export function layoutGraph(
 ): Node<ComponentNodeData>[] {
   if (nodes.length === 0) return nodes;
 
-  const ids = new Set(nodes.map((n) => n.id));
-  const children = new Map<string, string[]>();
-  const inDegree = new Map<string, number>();
-  for (const n of nodes) {
-    children.set(n.id, []);
-    inDegree.set(n.id, 0);
-  }
-  for (const e of edges) {
-    if (!ids.has(e.source) || !ids.has(e.target) || e.source === e.target) continue;
-    children.get(e.source)!.push(e.target);
-    inDegree.set(e.target, (inDegree.get(e.target) ?? 0) + 1);
-  }
+  const graph = prepareGraph(nodes, edges, { skipSelfLoops: true, dedupe: false });
 
-  // Longest-path depth. The visit cap makes cycles terminate: a node can only
-  // be pushed deeper a bounded number of times, so a cycle settles instead of
-  // looping forever.
-  const depth = new Map<string, number>(nodes.map((n) => [n.id, 0]));
-  const visits = new Map<string, number>();
-  const queue = nodes.filter((n) => (inDegree.get(n.id) ?? 0) === 0).map((n) => n.id);
-  // A graph that is entirely a cycle has no in-degree-0 node; start somewhere.
-  if (queue.length === 0) queue.push(nodes[0].id);
-
-  for (let head = 0; head < queue.length; head++) {
-    const id = queue[head];
-    const seen = (visits.get(id) ?? 0) + 1;
-    visits.set(id, seen);
-    if (seen > nodes.length) continue;
-    for (const child of children.get(id) ?? []) {
-      const candidate = (depth.get(id) ?? 0) + 1;
-      if (candidate > (depth.get(child) ?? 0)) {
-        depth.set(child, candidate);
-        queue.push(child);
-      }
-    }
-  }
+  // Longest-path depth, with the visit cap making cycles terminate: a node can
+  // only be pushed deeper a bounded number of times, so a cycle settles
+  // instead of looping forever.
+  const depth = layoutDepthMap(nodes, graph.adjacency, graph.inDegree);
 
   // Compact the depths to consecutive columns before positioning.
   //

@@ -9,6 +9,7 @@ import {
   LATENCY_SPIKE_THRESHOLD,
   LATENCY_SPIKE_MULTIPLIER,
 } from "./constants";
+import { entryIds, longestPathLatency, prepareGraph } from "./designGraph";
 
 /** Component IDs that split (load-balance) traffic across children. */
 const LOAD_BALANCING_COMPONENTS = new Set([
@@ -114,54 +115,25 @@ export function runSimulation(
     );
   }
 
-  // Build adjacency list and in-degree map.
+  // Build adjacency and in-degree maps.
   // - Edges whose endpoints aren't known component nodes (e.g. text nodes) are skipped,
   //   otherwise they'd inflate in-degree and falsely flag cycles.
   // - Duplicate parallel edges A->B are deduped so traffic isn't double-counted.
   // - Async edges still carry QPS, but are excluded from the latency graph:
   //   queue/notification/monitoring hops aren't user-facing latency.
-  const adjacency = new Map<string, string[]>();
-  const syncAdjacency = new Map<string, string[]>();
-  const inDegree = new Map<string, number>();
-  for (const node of nodes) {
-    adjacency.set(node.id, []);
-    syncAdjacency.set(node.id, []);
-    inDegree.set(node.id, 0);
-  }
-  const seenPairs = new Set<string>();
-  const seenSyncPairs = new Set<string>();
-  let validEdgeCount = 0;
-  for (const edge of edges) {
-    if (!nodeMap.has(edge.source) || !nodeMap.has(edge.target)) continue;
-    const key = `${edge.source}->${edge.target}`;
-    if (!seenPairs.has(key)) {
-      seenPairs.add(key);
-      validEdgeCount++;
-      adjacency.get(edge.source)!.push(edge.target);
-      inDegree.set(edge.target, (inDegree.get(edge.target) ?? 0) + 1);
-    }
-    if (edge.data?.async !== true && !seenSyncPairs.has(key)) {
-      seenSyncPairs.add(key);
-      syncAdjacency.get(edge.source)!.push(edge.target);
-    }
-  }
+  const graph = prepareGraph(nodes, edges, { sync: true });
 
   // Entry nodes: in-degree 0 AND at least one outgoing edge, so disconnected
   // nodes don't steal traffic from the real request path. When the canvas has
   // no (valid) edges at all, fall back to treating every root as an entry.
-  const hasEdges = validEdgeCount > 0;
-  const entryNodes = nodes.filter(
-    (n) =>
-      (inDegree.get(n.id) ?? 0) === 0 &&
-      (!hasEdges || (adjacency.get(n.id)?.length ?? 0) > 0)
-  );
+  const entryNodes = entryIds(graph, nodes);
 
   // Initialize incoming traffic for entry nodes, split by the read ratio.
   const incomingQPS = new Map<string, Traffic>();
   const qpsPerEntry = entryNodes.length > 0 ? requestsPerSec / entryNodes.length : 0;
   const ratio = Math.min(1, Math.max(0, readRatio));
   for (const entry of entryNodes) {
-    incomingQPS.set(entry.id, {
+    incomingQPS.set(entry, {
       reads: qpsPerEntry * ratio,
       writes: qpsPerEntry * (1 - ratio),
     });
@@ -187,7 +159,7 @@ export function runSimulation(
    */
   const distribute = (nodeId: string, output: Traffic): Map<string, Traffic> => {
     const result = new Map<string, Traffic>();
-    const children = adjacency.get(nodeId) ?? [];
+    const children = graph.adjacency.get(nodeId) ?? [];
     if (children.length === 0) return result;
 
     if (LOAD_BALANCING_COMPONENTS.has(nodeMap.get(nodeId)!.data.componentId)) {
@@ -289,8 +261,8 @@ export function runSimulation(
 
   // --- Kahn's algorithm for topological-order QPS propagation ---
   // Clone inDegree so we can decrement without corrupting the original
-  const remaining = new Map(inDegree);
-  const queue: string[] = entryNodes.map((n) => n.id);
+  const remaining = new Map(graph.inDegree);
+  const queue: string[] = [...entryNodes];
   let head = 0;
 
   while (head < queue.length) {
@@ -303,7 +275,7 @@ export function runSimulation(
     // Propagate to children per the distribution policy (splitting, cache
     // routing, or plain fan-out).
     const shares = distribute(nodeId, output);
-    for (const childId of adjacency.get(nodeId) ?? []) {
+    for (const childId of graph.adjacency.get(nodeId) ?? []) {
       incomingQPS.set(
         childId,
         add(incomingQPS.get(childId) ?? ZERO, shares.get(childId) ?? ZERO),
@@ -324,7 +296,7 @@ export function runSimulation(
   // nodes within the unresolved subgraph: survivors are on (or feed back into)
   // a cycle, peeled nodes are merely downstream of it.
   const unresolved = nodes.filter(
-    (n) => !processed.has(n.id) && (inDegree.get(n.id) ?? 0) > 0
+    (n) => !processed.has(n.id) && (graph.inDegree.get(n.id) ?? 0) > 0
   );
 
   if (unresolved.length > 0) {
@@ -336,7 +308,7 @@ export function runSimulation(
       revAdj.set(id, []);
     }
     for (const id of unresolvedSet) {
-      for (const child of adjacency.get(id) ?? []) {
+      for (const child of graph.adjacency.get(id) ?? []) {
         if (unresolvedSet.has(child)) {
           outDeg.set(id, (outDeg.get(id) ?? 0) + 1);
           revAdj.get(child)!.push(id);
@@ -403,7 +375,7 @@ export function runSimulation(
     const dsInDeg = new Map<string, number>();
     for (const id of downstreamSet) dsInDeg.set(id, 0);
     for (const id of downstreamSet) {
-      for (const child of adjacency.get(id) ?? []) {
+      for (const child of graph.adjacency.get(id) ?? []) {
         if (downstreamSet.has(child)) {
           dsInDeg.set(child, (dsInDeg.get(child) ?? 0) + 1);
         }
@@ -420,7 +392,7 @@ export function runSimulation(
       processed.add(nodeId);
       const output = processNode(nodeId);
       propagateToUnprocessedChildren(nodeId, output);
-      for (const childId of adjacency.get(nodeId) ?? []) {
+      for (const childId of graph.adjacency.get(nodeId) ?? []) {
         if (!downstreamSet.has(childId)) continue;
         const newDeg = (dsInDeg.get(childId) ?? 1) - 1;
         dsInDeg.set(childId, newDeg);
@@ -450,11 +422,7 @@ export function runSimulation(
 
   // User-facing latency: longest synchronous path from an entry node
   // (async hops — queues, notifications, monitoring — are excluded).
-  const totalLatencyMs = computeLongestPathLatency(
-    entryNodes.map((n) => n.id),
-    syncAdjacency,
-    nodeMetrics
-  );
+  const totalLatencyMs = longestPathLatency(entryNodes, graph.syncAdjacency, nodeMetrics);
 
   // Throughput can never exceed offered load. With no entry point, nothing flows.
   // At a bottleneck, what actually gets through is min(incoming, capacity).
@@ -478,75 +446,4 @@ export function runSimulation(
     timestamp: Date.now(),
     warnings,
   };
-}
-
-/**
- * Longest-path latency over the synchronous edge graph, starting from the
- * simulation's entry nodes. Nodes only reachable via async edges don't
- * contribute — async work isn't on the user-facing request path.
- */
-function computeLongestPathLatency(
-  entryIds: string[],
-  syncAdjacency: Map<string, string[]>,
-  metrics: Map<string, NodeMetrics>
-): number {
-  if (entryIds.length === 0) return 0;
-
-  // BFS reachable set from entries over sync edges
-  const reachable = new Set<string>(entryIds);
-  const bfs: string[] = [...entryIds];
-  let bfsHead = 0;
-  while (bfsHead < bfs.length) {
-    const id = bfs[bfsHead++];
-    for (const child of syncAdjacency.get(id) ?? []) {
-      if (!reachable.has(child)) {
-        reachable.add(child);
-        bfs.push(child);
-      }
-    }
-  }
-
-  // In-degree restricted to the reachable subgraph (edges from unreachable
-  // nodes must not block Kahn's ordering)
-  const inDeg = new Map<string, number>();
-  for (const id of reachable) inDeg.set(id, 0);
-  for (const id of reachable) {
-    for (const child of syncAdjacency.get(id) ?? []) {
-      if (reachable.has(child)) {
-        inDeg.set(child, (inDeg.get(child) ?? 0) + 1);
-      }
-    }
-  }
-
-  const dist = new Map<string, number>();
-  const queue: string[] = [];
-  for (const id of entryIds) {
-    queue.push(id);
-    dist.set(id, metrics.get(id)?.latencyMs ?? 0);
-  }
-
-  const done = new Set<string>();
-  let head = 0;
-  while (head < queue.length) {
-    const id = queue[head++];
-    if (done.has(id)) continue;
-    done.add(id);
-
-    const currentDist = dist.get(id) ?? 0;
-    for (const childId of syncAdjacency.get(id) ?? []) {
-      if (!reachable.has(childId)) continue;
-      const childLatency = metrics.get(childId)?.latencyMs ?? 0;
-      const newDist = currentDist + childLatency;
-      if (newDist > (dist.get(childId) ?? 0)) {
-        dist.set(childId, newDist);
-      }
-      const newDeg = (inDeg.get(childId) ?? 1) - 1;
-      inDeg.set(childId, newDeg);
-      if (newDeg === 0) {
-        queue.push(childId);
-      }
-    }
-  }
-
-  return dist.size === 0 ? 0 : Math.max(0, ...dist.values());
 }
