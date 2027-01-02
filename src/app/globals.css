@@ -192,11 +192,6 @@
   --canvas-atmos:
     radial-gradient(72% 46% at 50% -6%, oklch(0.57 0.16 200 / 0.05), transparent 72%),
     radial-gradient(135% 130% at 50% 42%, transparent 64%, oklch(0.50 0.02 240 / 0.07) 100%);
-  /* theme-specific canvas colors consumed in JS (grid, edges, minimap) */
-  --grid-dot: rgba(70, 85, 115, 0.20);
-  --grid-line: rgba(70, 85, 115, 0.05);
-  --edge-idle: rgba(90, 105, 130, 0.45);
-  --minimap-mask: rgba(228, 232, 240, 0.6);
 }
 
 /* ── DARK THEME (.dark) ─────────────────────────────────────────────────────
@@ -277,10 +272,6 @@
     radial-gradient(72% 46% at 50% -6%, oklch(0.74 0.14 197 / 0.09), transparent 72%),
     radial-gradient(60% 55% at 100% 108%, oklch(0.55 0.09 250 / 0.06), transparent 72%),
     radial-gradient(135% 130% at 50% 42%, transparent 60%, oklch(0.10 0.01 240 / 0.50) 100%);
-  --grid-dot: rgba(155, 172, 205, 0.24);
-  --grid-line: rgba(150, 165, 195, 0.05);
-  --edge-idle: rgba(150, 165, 195, 0.32);
-  --minimap-mask: rgba(9, 11, 14, 0.7);
 }
 
 @layer base {

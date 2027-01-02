@@ -51,7 +51,7 @@ function AnimatedEdgeInner({
   // compute window), so the canvas visibly "comes alive" after you Simulate.
   const flowing = isRunning || hasResult;
   const isDark = useAppStore((s) => s.theme) === "dark";
-  const idleStroke = isDark ? "rgba(150, 165, 195, 0.32)" : "rgba(90, 105, 130, 0.45)";
+  const idleStroke = isDark ? "rgba(155, 170, 200, 0.6)" : "rgba(80, 95, 120, 0.85)";
   const edgeData = (data ?? {}) as CustomEdgeData;
   const isAsync = edgeData.async === true;
   const protocol = edgeData.protocol;
