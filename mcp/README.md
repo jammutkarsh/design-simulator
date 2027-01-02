@@ -37,18 +37,31 @@ projects:
   auth disabled.
 - **Site:** `NEXT_PUBLIC_AGENT_TOKEN` with the same value — the share button
   sends it as `Authorization: Bearer <token>`.
-- **Agent client:** pass the same header in the MCP config (OpenCode):
+- **Agent client:** pass the same header in the MCP config. Both read the
+  token from `SYSTEM_DESIGN_MCP` in the environment — nothing is stored:
+
+OpenCode (`~/.config/opencode/opencode.json`):
 
 ```json
 {
   "mcp": {
-    "systemforge-design": {
-      "type": "remote",
-      "url": "https://system-design.utkarshchourasia.in/mcp",
-      "headers": { "Authorization": "Bearer <token>" }
+    "servers": {
+      "systemforge-design": {
+        "type": "remote",
+        "url": "https://system-design.utkarshchourasia.in/mcp",
+        "headers": { "Authorization": "Bearer {env:SYSTEM_DESIGN_MCP}" }
+      }
     }
   }
 }
+```
+
+Claude Code (user scope, all projects):
+
+```sh
+claude mcp add -s user -t http systemforge-design \
+  https://system-design.utkarshchourasia.in/mcp \
+  -H 'Authorization: Bearer ${SYSTEM_DESIGN_MCP}'
 ```
 
 Deploy / migrate:
