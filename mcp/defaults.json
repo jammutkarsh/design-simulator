@@ -1,0 +1,88 @@
+{
+  "cloudfront": {
+    "payloadKB": 10,
+    "cacheHitRate": 90
+  },
+  "api-gateway": {
+    "apiType": "rest",
+    "throttle": 10000
+  },
+  "nat-gateway": {
+    "payloadKB": 10
+  },
+  "ec2": {
+    "size": "m5.large"
+  },
+  "lambda": {
+    "memory": "1024",
+    "concurrency": 1000
+  },
+  "fargate": {
+    "size": "1 vCPU"
+  },
+  "ecs": {
+    "size": "m5.4xlarge"
+  },
+  "eks": {
+    "size": "m5.4xlarge"
+  },
+  "rds": {
+    "size": "db.m5.large",
+    "multiAz": true,
+    "readReplicas": 0
+  },
+  "aurora": {
+    "size": "db.r5.2xlarge",
+    "readReplicas": 2
+  },
+  "documentdb": {
+    "size": "db.r5.xlarge"
+  },
+  "dynamodb": {
+    "mode": "provisioned",
+    "capacityUnits": 40000
+  },
+  "elasticache": {
+    "size": "cache.r6g.large",
+    "shards": 1,
+    "cacheHitRate": 85
+  },
+  "s3": {
+    "storageClass": "standard",
+    "storageGB": 1000
+  },
+  "opensearch": {
+    "size": "r5.xlarge",
+    "shards": 5
+  },
+  "athena": {
+    "tbScannedPerMonth": 10
+  },
+  "glue": {
+    "dpuHoursPerMonth": 200
+  },
+  "sqs": {
+    "queueType": "standard",
+    "visibilityTimeout": 30
+  },
+  "kinesis": {
+    "shards": 100
+  },
+  "msk": {
+    "size": "m5.4xlarge",
+    "brokers": 3
+  },
+  "neptune": {
+    "size": "db.r5.xlarge"
+  },
+  "redshift": {
+    "nodeType": "ra3.large"
+  },
+  "efs": {
+    "throughputMode": "elastic",
+    "storageGB": 500
+  },
+  "step-functions": {
+    "workflowType": "standard"
+  }
+}
