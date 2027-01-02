@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { Node } from "@xyflow/react";
-import { useCanvasStore, type ComponentNodeData } from "./canvasStore";
+import { useCanvasStore, type CanvasTab, type ComponentNodeData } from "./canvasStore";
 import { useAppStore } from "./appStore";
 import { usePenStore, type Stroke } from "./penStore";
 import { useSimulationStore } from "./simulationStore";
@@ -76,8 +76,11 @@ export type ImportResult = { ok: true } | { ok: false; error: string };
 
 interface SavedDesignsState {
   designs: SavedDesign[];
-  saveDesign: (name: string) => void;
+  /** Creates a NEW design from the active canvas and returns its id. */
+  saveDesign: (name: string) => string;
   loadDesign: (id: string) => void;
+  /** Writes the active canvas back into an existing design. False when unknown. */
+  updateDesign: (id: string) => boolean;
   deleteDesign: (id: string) => void;
   renameDesign: (id: string, name: string) => void;
   exportDesign: (id: string) => string;
@@ -355,6 +358,31 @@ export const useSavedDesignsStore = create<SavedDesignsState>()(
 
         set((s) => ({ designs: [design, ...s.designs] }));
         useAppStore.getState().showToast(`Design "${name}" saved`, "success");
+        return id;
+      },
+
+      updateDesign: (id: string) => {
+        const design = get().designs.find((d) => d.id === id);
+        if (!design) return false;
+        const { nodes, edges } = useCanvasStore.getState();
+        const { strokes } = usePenStore.getState();
+        const problemId = useAppStore.getState().selectedProblemId;
+        set((s) => ({
+          designs: s.designs.map((d) =>
+            d.id === id
+              ? {
+                  ...d,
+                  problemId,
+                  nodes: serializeNodes(nodes),
+                  edges: serializeEdges(edges),
+                  strokes,
+                  updatedAt: new Date().toISOString(),
+                }
+              : d
+          ),
+        }));
+        useAppStore.getState().showToast(`Design "${design.name}" updated`, "success");
+        return true;
       },
 
       loadDesign: (id: string) => {
@@ -399,15 +427,23 @@ export const useSavedDesignsStore = create<SavedDesignsState>()(
           },
         }));
 
-        // Route through the tab system so a read-only reference tab is never
-        // clobbered: loading always (re)targets the "My Design" tab. addTab
-        // also clears node/edge selection and the undo history.
-        useCanvasStore.getState().addTab({
-          id: "my-design",
-          label: "My Design",
+        // A saved design is a file: it opens in its own tab, titled with the
+        // design's name. Re-opening the same design switches to its existing
+        // tab rather than clobbering whatever the user has edited there.
+        const canvas = useCanvasStore.getState();
+        const tab: CanvasTab = {
+          id: design.id,
+          label: design.name,
           nodes: restoredNodes,
           edges: restoredEdges,
-        });
+          designId: design.id,
+          problemId: design.problemId ?? undefined,
+        };
+        if (canvas.tabs.some((t) => t.id === design.id)) {
+          canvas.switchTab(design.id);
+        } else {
+          canvas.addTab(tab);
+        }
 
         // Stale simulation metrics/score refer to the previous canvas. The
         // config (load settings) is the user's own choice and stays put.

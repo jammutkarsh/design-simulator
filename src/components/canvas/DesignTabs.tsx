@@ -22,7 +22,9 @@ export function DesignTabs() {
       {tabs.map((tab) => {
         const isRef = tab.id.startsWith("ref-");
         const isActive = tab.id === activeTabId;
-        const closable = !isRef && tab.id !== "my-design";
+        // Every tab except the scratch "My Design" closes — including
+        // references, so a model answer you're done with can be put away.
+        const closable = tab.id !== "my-design";
         return (
           <div
             key={tab.id}

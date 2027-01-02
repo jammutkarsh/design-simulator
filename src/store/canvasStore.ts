@@ -61,6 +61,12 @@ export interface CanvasTab {
   readOnly?: boolean;
   /** The problem this design was created for (undefined for legacy tabs). */
   problemId?: string;
+  /**
+   * The saved design this tab is bound to. A bound tab IS that design's file:
+   * Save writes back to it, and re-opening the design switches to this tab.
+   * Unbound tabs (fresh scratch designs) go through Save As on save.
+   */
+  designId?: string;
 }
 
 interface HistoryEntry {
@@ -132,6 +138,8 @@ interface CanvasState {
   addTab: (tab: CanvasTab) => void;
   switchTab: (tabId: string) => void;
   closeTab: (tabId: string) => void;
+  /** Bind a tab to a saved design: the tab becomes that design's file. */
+  bindTab: (tabId: string, designId: string, label: string) => void;
   renameTab: (tabId: string, label: string) => void;
   /** Create a fresh, named design tab for a problem and switch to it. */
   newDesignTab: (problemId?: string) => void;
@@ -262,6 +270,14 @@ export const useCanvasStore = create<CanvasState>()(
           return { tabs: remaining };
         });
         if (get().activeTabId !== before) resetSimulation();
+      },
+
+      bindTab: (tabId, designId, label) => {
+        set((state) => ({
+          tabs: state.tabs.map((t) =>
+            t.id === tabId ? { ...t, designId, label } : t
+          ),
+        }));
       },
 
       renameTab: (tabId, label) => {

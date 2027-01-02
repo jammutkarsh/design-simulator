@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { useSavedDesignsStore } from "@/store/savedDesignsStore";
+import { useSavedDesignsStore, type SerializedComponentData } from "@/store/savedDesignsStore";
 import { useCanvasStore } from "@/store/canvasStore";
 
 /**
@@ -109,6 +109,77 @@ describe("importDesign", () => {
   it("leaves the canvas untouched when an import is rejected", () => {
     s().importDesign("{ broken");
     expect(useCanvasStore.getState().nodes).toHaveLength(0);
+  });
+});
+
+describe("designs open as tabs", () => {
+  const seed = (nodes: unknown[] = []) =>
+    useCanvasStore.setState({
+      nodes,
+      edges: [],
+      tabs: [{ id: "my-design", label: "My Design", nodes: [], edges: [] }],
+      activeTabId: "my-design",
+      history: [],
+      future: [],
+      isDragging: false,
+    } as never);
+
+  it("loadDesign opens the design in its own titled tab, leaving My Design untouched", () => {
+    useSavedDesignsStore.setState({ designs: [] });
+    seed([{ id: "n1", type: "component", position: { x: 0, y: 0 }, data: { componentId: "ec2" } }]);
+    const id = s().saveDesign("File A");
+
+    // Simulate working elsewhere, then load.
+    seed([]);
+    s().loadDesign(id);
+
+    const canvas = useCanvasStore.getState();
+    expect(canvas.tabs.some((t) => t.id === id)).toBe(true);
+    expect(canvas.tabs.find((t) => t.id === id)?.label).toBe("File A");
+    expect(canvas.activeTabId).toBe(id);
+    expect(canvas.tabs.find((t) => t.id === "my-design")?.nodes).toEqual([]);
+  });
+
+  it("re-loading the same design switches to its tab instead of adding another", () => {
+    useSavedDesignsStore.setState({ designs: [] });
+    seed([{ id: "n1", type: "component", position: { x: 0, y: 0 }, data: { componentId: "ec2" } }]);
+    const id = s().saveDesign("File A");
+
+    seed([]);
+    s().loadDesign(id);
+    s().loadDesign(id); // again — must not clobber or duplicate
+
+    const canvas = useCanvasStore.getState();
+    expect(canvas.tabs.filter((t) => t.id === id)).toHaveLength(1);
+    expect(canvas.activeTabId).toBe(id);
+  });
+
+  it("saveDesign returns the id it created", () => {
+    useSavedDesignsStore.setState({ designs: [] });
+    seed([]);
+    const id = s().saveDesign("File B");
+    expect(typeof id).toBe("string");
+    expect(s().designs[0].id).toBe(id);
+  });
+
+  it("updateDesign writes the canvas back into the existing record", () => {
+    useSavedDesignsStore.setState({ designs: [] });
+    seed([{ id: "n1", type: "component", position: { x: 0, y: 0 }, data: { componentId: "ec2" } }]);
+    const id = s().saveDesign("File C");
+
+    seed([{ id: "n2", type: "component", position: { x: 5, y: 5 }, data: { componentId: "rds" } }]);
+    const ok = s().updateDesign(id);
+
+    expect(ok).toBe(true);
+    expect(s().designs).toHaveLength(1); // updated in place, no copy
+    expect(s().designs[0].name).toBe("File C");
+    expect((s().designs[0].nodes[0].data as SerializedComponentData).componentId).toBe("rds");
+  });
+
+  it("updateDesign returns false for an unknown id", () => {
+    useSavedDesignsStore.setState({ designs: [] });
+    seed([]);
+    expect(s().updateDesign("nope")).toBe(false);
   });
 });
 

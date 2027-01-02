@@ -49,9 +49,14 @@ export function SaveDialog({ open, onClose }: SaveDialogProps) {
   const handleSave = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    saveDesign(trimmed);
-    // The design also lands in D1, keyed by its tab id, so the agent sees it.
+    const designId = saveDesign(trimmed);
+    // The tab you saved from becomes that design's file — Save now writes back
+    // to it instead of making a copy. Reference tabs stay references.
     const canvas = useCanvasStore.getState();
+    if (!canvas.activeTabId.startsWith("ref-")) {
+      canvas.bindTab(canvas.activeTabId, designId, trimmed);
+    }
+    // The design also lands in D1, keyed by its tab id, so the agent sees it.
     const { strokes } = usePenStore.getState();
     void syncDesignToD1(canvas.activeTabId, canvas.nodes, canvas.edges, trimmed, strokes).catch(
       (err) => console.warn("save to agent failed", err),

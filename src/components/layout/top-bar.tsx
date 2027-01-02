@@ -40,6 +40,7 @@ interface TopBarProps {
   onScore: () => void;
   onClearCanvas: () => void;
   onSave: () => void;
+  onSaveAs: () => void;
   onLoad: () => void;
   onImport: () => void;
   onToggleReference: () => void;
@@ -49,7 +50,7 @@ interface TopBarProps {
   onToggleRight: () => void;
 }
 
-export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onImport, onToggleReference, onStartInterview, onOpenSettings, onToggleLeft, onToggleRight }: TopBarProps) {
+export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onSaveAs, onLoad, onImport, onToggleReference, onStartInterview, onOpenSettings, onToggleLeft, onToggleRight }: TopBarProps) {
   const [fileOpen, setFileOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
@@ -241,6 +242,13 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
                   Save design
                 </button>
                 <button
+                  onClick={() => { setMobileMoreOpen(false); onSaveAs(); }}
+                  className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-zinc-800"
+                >
+                  <Save className="h-3.5 w-3.5 text-zinc-500" />
+                  Save as…
+                </button>
+                <button
                   onClick={() => { setMobileMoreOpen(false); onLoad(); }}
                   className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-xs text-zinc-300 transition-colors hover:bg-zinc-800"
                 >
@@ -317,6 +325,13 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
                   <Save className="h-3.5 w-3.5" />
                   Save design
                   <kbd className="ml-auto rounded border border-zinc-700 bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-zinc-500">{"\u2318"}S</kbd>
+                </button>
+                <button
+                  onClick={() => { setFileOpen(false); onSaveAs(); }}
+                  className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-zinc-200"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Save as…
                 </button>
                 <button
                   onClick={() => { setFileOpen(false); onLoad(); }}

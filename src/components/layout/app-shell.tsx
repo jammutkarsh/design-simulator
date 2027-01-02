@@ -10,6 +10,9 @@ import { DesignCanvas } from "@/components/canvas/DesignCanvas";
 import { useAppStore } from "@/store/appStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useSimulationStore } from "@/store/simulationStore";
+import { useSavedDesignsStore } from "@/store/savedDesignsStore";
+import { usePenStore } from "@/store/penStore";
+import { syncDesignToD1 } from "@/lib/syncDesign";
 import { analyze, componentNodesOf, metricsToUpdates } from "@/engine/analyze";
 import { scoreDesign } from "@/scoring/scorer";
 import { PROBLEMS } from "@/data/problems";
@@ -88,7 +91,23 @@ export function AppShell() {
     }
   }, []);
 
-  const handleSave = useCallback(() => setSaveDialogOpen(true), []);
+  // Save writes the active tab back to the design it is bound to; an unbound
+  // scratch tab goes through the name dialog (Save As). Reference tabs are
+  // never bound, so saving one always creates a new design.
+  const handleSave = useCallback(() => {
+    const canvas = useCanvasStore.getState();
+    const tab = canvas.tabs.find((t) => t.id === canvas.activeTabId);
+    if (tab?.designId && useSavedDesignsStore.getState().updateDesign(tab.designId)) {
+      // Keep the agent's D1 copy in step with the file.
+      const { strokes } = usePenStore.getState();
+      void syncDesignToD1(tab.id, canvas.nodes, canvas.edges, tab.label, strokes).catch(
+        (err) => console.warn("save to agent failed", err),
+      );
+      return;
+    }
+    setSaveDialogOpen(true);
+  }, []);
+  const handleSaveAs = useCallback(() => setSaveDialogOpen(true), []);
   const handleLoad = useCallback(() => {
     setLoadDialogImport(false);
     setLoadDialogOpen(true);
@@ -298,7 +317,7 @@ export function AppShell() {
 
       if (key === "s" && (e.metaKey || e.ctrlKey) && !e.shiftKey) {
         e.preventDefault();
-        setSaveDialogOpen(true);
+        handleSave();
       }
 
       if (key === "o" && (e.metaKey || e.ctrlKey)) {
@@ -319,7 +338,7 @@ export function AppShell() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleSimulate, handleScore, handleLoad, mobileSidebarOpen, mobileRightOpen]);
+  }, [handleSimulate, handleScore, handleSave, handleLoad, mobileSidebarOpen, mobileRightOpen]);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -337,6 +356,7 @@ export function AppShell() {
           onScore={handleScore}
           onClearCanvas={handleClearCanvas}
           onSave={handleSave}
+          onSaveAs={handleSaveAs}
           onLoad={handleLoad}
           onImport={handleImport}
           onToggleReference={handleToggleReference}
