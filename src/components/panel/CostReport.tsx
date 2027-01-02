@@ -153,9 +153,12 @@ export function CostReport() {
           and Savings Plans typically cut real bills by 30–70%.
         </p>
         <p>Free tier is not applied. 730 hours per month.</p>
-        <p>
-          AWS Price List offer {PRICING_VERSION.slice(0, 8)}, fetched {PRICING_FETCHED}.
-          Regional pricing is scaled by a single multiplier sampled on one instance class.
+        <p
+          className="cursor-help"
+          title={`AWS Price List offer ${PRICING_VERSION.slice(0, 8)}, fetched ${PRICING_FETCHED}.`}
+        >
+          Based on the AWS public price list — on-demand rates, scaled to your region by a
+          single sampled multiplier.
         </p>
       </div>
     </div>
