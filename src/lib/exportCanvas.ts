@@ -7,11 +7,11 @@ import {
   type Rect,
   type Viewport,
 } from "@xyflow/react";
-import { getStroke } from "perfect-freehand";
 import { useCanvasStore } from "@/store/canvasStore";
 import { useAppStore } from "@/store/appStore";
 import { usePenStore, type Stroke } from "@/store/penStore";
 import { serializeNodes, serializeEdges } from "@/store/savedDesignsStore";
+import { strokeToPath } from "@/lib/strokePath";
 
 function getTimestamp(): string {
   const d = new Date();
@@ -33,31 +33,7 @@ function getViewportElement(): HTMLElement {
   return el;
 }
 
-/* ---------- stroke path generation (mirrors PenOverlay) ---------- */
-
-function outlineToPath(outline: number[][]): string {
-  if (outline.length === 0) return "";
-  const d: (string | number)[] = ["M", outline[0][0], outline[0][1], "Q"];
-  for (let i = 0; i < outline.length; i++) {
-    const [x0, y0] = outline[i];
-    const [x1, y1] = outline[(i + 1) % outline.length];
-    d.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
-  }
-  d.push("Z");
-  return d.join(" ");
-}
-
-function strokeToPath(points: [number, number][], size: number): string {
-  const outline = getStroke(points, {
-    size,
-    thinning: 0.5,
-    smoothing: 0.55,
-    streamline: 0.55,
-    simulatePressure: true,
-    last: true,
-  }) as number[][];
-  return outlineToPath(outline);
-}
+/* ---------- stroke path generation (shared with PenOverlay via lib/strokePath) ---------- */
 
 /* ---------- export geometry ---------- */
 

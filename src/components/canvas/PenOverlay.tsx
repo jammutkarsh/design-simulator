@@ -8,8 +8,8 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useReactFlow, useViewport } from "@xyflow/react";
-import { getStroke } from "perfect-freehand";
 import { usePenStore, type Stroke } from "@/store/penStore";
+import { liveStrokeToPath, strokeToPath } from "@/lib/strokePath";
 
 /* ---------- cursor helpers ---------- */
 
@@ -28,45 +28,6 @@ function buildEraserCursor(): string {
     <line x1='10' y1='8' x2='18' y2='16' stroke='white' stroke-width='1.5'/>
   </svg>`;
   return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") 4 22, cell`;
-}
-
-/* ---------- perfect-freehand wrappers ---------- */
-
-function outlineToPath(outline: number[][]): string {
-  if (outline.length === 0) return "";
-  const d: (string | number)[] = ["M", outline[0][0], outline[0][1], "Q"];
-  for (let i = 0; i < outline.length; i++) {
-    const [x0, y0] = outline[i];
-    const [x1, y1] = outline[(i + 1) % outline.length];
-    d.push(x0, y0, (x0 + x1) / 2, (y0 + y1) / 2);
-  }
-  d.push("Z");
-  return d.join(" ");
-}
-
-function strokeToPath(points: [number, number][], size: number): string {
-  const outline = getStroke(points, {
-    size,
-    thinning: 0.5,
-    smoothing: 0.55,
-    streamline: 0.55,
-    simulatePressure: true,
-    last: true,
-  }) as number[][];
-  return outlineToPath(outline);
-}
-
-/** Same as strokeToPath but with `last: false` — for the live stroke while drawing. */
-function livePathFromPoints(points: [number, number][], size: number): string {
-  const outline = getStroke(points, {
-    size,
-    thinning: 0.5,
-    smoothing: 0.55,
-    streamline: 0.55,
-    simulatePressure: true,
-    last: false,
-  }) as number[][];
-  return outlineToPath(outline);
 }
 
 /* ---------- eraser radius ---------- */
@@ -167,7 +128,7 @@ export function PenOverlay() {
   );
 
   const livePath = useMemo(
-    () => (livePoints.length > 0 ? livePathFromPoints(livePoints, width) : ""),
+    () => (livePoints.length > 0 ? liveStrokeToPath(livePoints, width) : ""),
     [livePoints, width]
   );
 
