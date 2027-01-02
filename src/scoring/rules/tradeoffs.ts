@@ -1,7 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
-import { rolesOf } from "@/scoring/concepts";
+import { presenceOf, rolesOf, ruleContext } from "@/scoring/concepts";
 
 // Point budget (max 20): read/write separation 3 + polyglot persistence 3 +
 // async queue 3 + defense in depth 3 + architecture breadth 3 + auth 3 +
@@ -16,14 +16,8 @@ export function scoreTradeoffs(
   const passed: string[] = [];
   let score = 0;
 
-  const connectedNodes = nodes.filter((n) => graph.reachable.has(n.id));
-  // NOTE: these hold ARCHITECTURAL ROLES, not component ids. Matching on raw
-  // ids is what silently broke scoring when the catalog moved to AWS names —
-  // every check for "cache"/"nosql-db" returned false and the reference
-  // solutions fell to 27/100. rolesOf() maps a service to its concept plus
-  // everything it satisfies, so Aurora counts as a SQL database.
-  const connectedIds = new Set(connectedNodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
-  const placedIds = new Set(nodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
+  const ctx = ruleContext(nodes, graph);
+  const { connectedNodes, connectedIds, placedIds } = ctx;
 
   // Read/write separation (3 pts) — cache for reads + DB for writes, on the request path
   const hasCache = connectedIds.has("cache");
@@ -70,10 +64,11 @@ export function scoreTradeoffs(
   }
 
   // Async processing with queues (3 pts)
-  if (connectedIds.has("message-queue")) {
+  const queue = presenceOf(ctx, "message-queue");
+  if (queue === "connected") {
     score += 3;
     passed.push("Message queue decouples services — trading immediate consistency for resilience and throughput");
-  } else if (placedIds.has("message-queue")) {
+  } else if (queue === "placed") {
     feedback.push(
       "You placed a Message Queue but it isn't connected to the request path. Connect producers and consumers to it so the decoupling actually happens."
     );
@@ -84,12 +79,11 @@ export function scoreTradeoffs(
   }
 
   // Defense in depth (3 pts) — rate limiter or API gateway
-  const hasDefense =
-    connectedIds.has("rate-limiter") || connectedIds.has("api-gateway");
-  if (hasDefense) {
+  const defense = presenceOf(ctx, "rate-limiter", "api-gateway");
+  if (defense === "connected") {
     score += 3;
     passed.push("Defense in depth with rate limiting / API gateway — protects against abuse and overload");
-  } else if (placedIds.has("rate-limiter") || placedIds.has("api-gateway")) {
+  } else if (defense === "placed") {
     feedback.push(
       "You placed an API Gateway / Rate Limiter but it isn't connected to the request path. Put it in front of your services so it can actually filter traffic."
     );
@@ -136,10 +130,11 @@ export function scoreTradeoffs(
   }
 
   // Monitoring / observability awareness (2 pts)
-  if (connectedIds.has("monitoring")) {
+  const monitoring = presenceOf(ctx, "monitoring");
+  if (monitoring === "connected") {
     score += 2;
     passed.push("Monitoring shows awareness that you need observability to manage tradeoffs in production");
-  } else if (placedIds.has("monitoring")) {
+  } else if (monitoring === "placed") {
     feedback.push(
       "You placed Monitoring but it isn't connected to anything. Connect your services to it so metrics actually flow."
     );

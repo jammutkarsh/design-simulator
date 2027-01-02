@@ -1,7 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
-import { rolesOf } from "@/scoring/concepts";
+import { presenceOf, ruleContext } from "@/scoring/concepts";
 import { isDurableStore, isEdgeService } from "@/data/semantics";
 
 // Point budget (max 20): SPOF 3 + DB redundancy 3 + multi-path 3 +
@@ -16,14 +16,13 @@ export function scoreAvailability(
   const passed: string[] = [];
   let score = 0;
 
-  const connectedNodes = nodes.filter((n) => graph.reachable.has(n.id));
-  // NOTE: these hold ARCHITECTURAL ROLES, not component ids. Matching on raw
+  // NOTE: presence runs on ARCHITECTURAL ROLES, not raw ids. Matching on raw
   // ids is what silently broke scoring when the catalog moved to AWS names —
   // every check for "cache"/"nosql-db" returned false and the reference
   // solutions fell to 27/100. rolesOf() maps a service to its concept plus
   // everything it satisfies, so Aurora counts as a SQL database.
-  const connectedIds = new Set(connectedNodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
-  const placedIds = new Set(nodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
+  const ctx = ruleContext(nodes, graph);
+  const { connectedNodes, connectedIds, placedIds } = ctx;
 
   // Check no single point of failure (3 pts)
   const scalableNodes = nodes.filter((n) => n.data.scalable || (n.data.replicas || 1) > 1);
@@ -84,10 +83,11 @@ export function scoreAvailability(
   }
 
   // Check monitoring (3 pts)
-  if (connectedIds.has("monitoring")) {
+  const monitoring = presenceOf(ctx, "monitoring");
+  if (monitoring === "connected") {
     score += 3;
     passed.push("Monitoring enables fast incident detection and reduces Mean Time To Recovery (MTTR)");
-  } else if (placedIds.has("monitoring")) {
+  } else if (monitoring === "placed") {
     feedback.push(
       "You placed Monitoring but it isn't connected to anything. Connect your services to it (metrics/log flow) so it can actually observe the system."
     );
@@ -98,12 +98,11 @@ export function scoreAvailability(
   }
 
   // Check rate limiter or API gateway for overload protection (3 pts)
-  const hasOverloadProtection =
-    connectedIds.has("rate-limiter") || connectedIds.has("api-gateway");
-  if (hasOverloadProtection) {
+  const overloadProtection = presenceOf(ctx, "rate-limiter", "api-gateway");
+  if (overloadProtection === "connected") {
     score += 3;
     passed.push("Rate limiting / API gateway protects backend from traffic surges and abuse");
-  } else if (placedIds.has("rate-limiter") || placedIds.has("api-gateway")) {
+  } else if (overloadProtection === "placed") {
     feedback.push(
       "You placed a Rate Limiter / API Gateway but it isn't connected to the request path. Put it in front of your backend so it can actually shed excess traffic."
     );
@@ -134,10 +133,11 @@ export function scoreAvailability(
   }
 
   // Check queue for resilience (2 pts)
-  if (connectedIds.has("message-queue")) {
+  const queue = presenceOf(ctx, "message-queue");
+  if (queue === "connected") {
     score += 2;
     passed.push("Message queue buffers requests during downstream outages, preventing data loss");
-  } else if (placedIds.has("message-queue")) {
+  } else if (queue === "placed") {
     feedback.push(
       "You placed a Message Queue but it isn't connected to the request path. Connect producers to it so it can actually buffer requests during outages."
     );

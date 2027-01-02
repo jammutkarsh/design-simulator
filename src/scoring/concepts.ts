@@ -73,3 +73,43 @@ export function isManaged(node: Node<ComponentNodeData>): boolean {
   );
   return spec?.managed === true;
 }
+
+/**
+ * The shared connectivity preamble every rule used to rebuild by hand.
+ *
+ * Presence-based rules care about two populations: roles on the wired request
+ * path (connected) and roles placed anywhere (placed). Computing both once
+ * here keeps the rubric's core invariant — presence earns nothing without
+ * reachability — one mechanism instead of five copies.
+ */
+export interface RuleContext {
+  /** Nodes on a wired request path (reachable from an entry). */
+  connectedNodes: Node<ComponentNodeData>[];
+  /** Architectural roles filled by connected nodes. */
+  connectedIds: Set<string>;
+  /** Architectural roles filled by any placed node, wired or not. */
+  placedIds: Set<string>;
+}
+
+export function ruleContext(
+  nodes: Node<ComponentNodeData>[],
+  graph: ScoringGraph,
+): RuleContext {
+  const connectedNodes = nodes.filter((n) => graph.reachable.has(n.id));
+  return {
+    connectedNodes,
+    connectedIds: new Set(
+      connectedNodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]),
+    ),
+    placedIds: new Set(nodes.flatMap((n) => [...rolesOf(String(n.data.componentId))])),
+  };
+}
+
+export type Presence = "connected" | "placed" | "absent";
+
+/** Where any of the given roles stands relative to the request path. */
+export function presenceOf(ctx: RuleContext, ...concepts: Concept[]): Presence {
+  if (concepts.some((c) => ctx.connectedIds.has(c))) return "connected";
+  if (concepts.some((c) => ctx.placedIds.has(c))) return "placed";
+  return "absent";
+}

@@ -1,7 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
-import { rolesOf, nodeIs } from "@/scoring/concepts";
+import { nodeIs, ruleContext } from "@/scoring/concepts";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
 import { countsAsStorage } from "@/data/semantics";
@@ -18,14 +18,13 @@ export function scoreCost(
   const passed: string[] = [];
   let score = 0;
 
-  const connectedNodes = nodes.filter((n) => graph.reachable.has(n.id));
-  // NOTE: these hold ARCHITECTURAL ROLES, not component ids. Matching on raw
+  // NOTE: presence runs on ARCHITECTURAL ROLES, not raw ids. Matching on raw
   // ids is what silently broke scoring when the catalog moved to AWS names —
   // every check for "cache"/"nosql-db" returned false and the reference
   // solutions fell to 27/100. rolesOf() maps a service to its concept plus
   // everything it satisfies, so Aurora counts as a SQL database.
-  const connectedIds = new Set(connectedNodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
-  const placedIds = new Set(nodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
+  const ctx = ruleContext(nodes, graph);
+  const { connectedNodes, connectedIds, placedIds } = ctx;
 
   // Capacity matched to load (3 pts).
   //

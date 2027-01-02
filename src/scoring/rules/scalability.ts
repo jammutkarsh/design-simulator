@@ -1,8 +1,8 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
-import { rolesOf } from "@/scoring/concepts";
-import { isComputeCategory } from "@/data/semantics";
+import { presenceOf, rolesOf, ruleContext } from "@/scoring/concepts";
+import { isComputeCategory, isLoadBalancer } from "@/data/semantics";
 
 // Point budget (max 20): LB 3 + scalable compute 3 + cache 3 + queue 3 +
 // DB scaling 3 + CDN 3 + LB->compute wiring 2 = 20
@@ -18,20 +18,14 @@ export function scoreScalability(
   const passed: string[] = [];
   let score = 0;
 
+  const ctx = ruleContext(nodes, graph);
+  const { connectedNodes } = ctx;
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
-  const connectedNodes = nodes.filter((n) => graph.reachable.has(n.id));
-  // NOTE: these hold ARCHITECTURAL ROLES, not component ids. Matching on raw
-  // ids is what silently broke scoring when the catalog moved to AWS names —
-  // every check for "cache"/"nosql-db" returned false and the reference
-  // solutions fell to 27/100. rolesOf() maps a service to its concept plus
-  // everything it satisfies, so Aurora counts as a SQL database.
-  const connectedIds = new Set(connectedNodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
-  const placedIds = new Set(nodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
 
-  const hasLB = connectedIds.has("load-balancer");
-  const hasCache = connectedIds.has("cache");
-  const hasQueue = connectedIds.has("message-queue");
-  const hasCDN = connectedIds.has("cdn");
+  const hasLB = presenceOf(ctx, "load-balancer") === "connected";
+  const hasCache = presenceOf(ctx, "cache") === "connected";
+  const hasQueue = presenceOf(ctx, "message-queue") === "connected";
+  const hasCDN = presenceOf(ctx, "cdn") === "connected";
   const hasScalableCompute = connectedNodes.some(
     (n) => isComputeCategory(String(n.data.componentId)) && n.data.scalable
   );
@@ -52,7 +46,7 @@ export function scoreScalability(
   if (hasLB) {
     score += 3;
     passed.push("Load balancer distributes traffic across servers, enabling horizontal scaling");
-  } else if (placedIds.has("load-balancer")) {
+  } else if (presenceOf(ctx, "load-balancer") === "placed") {
     feedback.push(
       "You placed a Load Balancer but it isn't connected to the request path. Wire traffic through it (entry → Load Balancer → App Servers) so it can actually distribute load."
     );
@@ -80,7 +74,7 @@ export function scoreScalability(
   if (hasCache) {
     score += 3;
     passed.push("ElastiCache absorbs read traffic and reduces backend load");
-  } else if (placedIds.has("cache")) {
+  } else if (presenceOf(ctx, "cache") === "placed") {
     feedback.push(
       "You placed a Cache but it isn't connected to the request path. Connect your App Servers to it so reads can actually be absorbed by the cache."
     );
@@ -94,7 +88,7 @@ export function scoreScalability(
   if (hasQueue) {
     score += 3;
     passed.push("Message queue enables async processing and absorbs traffic spikes");
-  } else if (placedIds.has("message-queue")) {
+  } else if (presenceOf(ctx, "message-queue") === "placed") {
     feedback.push(
       "You placed a Message Queue but it isn't connected to the request path. Connect a producer (e.g., App Server) to it so heavy work can actually be offloaded."
     );
@@ -122,7 +116,7 @@ export function scoreScalability(
   if (hasCDN) {
     score += 3;
     passed.push("CDN offloads static content delivery from origin servers");
-  } else if (placedIds.has("cdn")) {
+  } else if (presenceOf(ctx, "cdn") === "placed") {
     feedback.push(
       "You placed a CDN but it isn't connected to the request path. Put it in front of your origin (e.g., DNS → CDN → Load Balancer) so static content is actually served from the edge."
     );
@@ -154,7 +148,7 @@ export function scoreScalability(
   let lbToCompute = false;
   if (hasLB && hasScalableCompute) {
     outer: for (const [sourceId, children] of graph.adjacency) {
-      if (!rolesOf(String(nodeMap.get(sourceId)?.data.componentId)).has("load-balancer")) continue;
+      if (!isLoadBalancer(String(nodeMap.get(sourceId)?.data.componentId))) continue;
       for (const childId of children) {
         const target = nodeMap.get(childId);
         if (!target) continue;

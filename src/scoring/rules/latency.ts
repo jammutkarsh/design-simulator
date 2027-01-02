@@ -1,7 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
-import { rolesOf, nodeIs } from "@/scoring/concepts";
+import { nodeIs, presenceOf, ruleContext } from "@/scoring/concepts";
 import { hopDepth, prepareGraph } from "@/engine/designGraph";
 
 // Point budget (max 20): CDN 3 + cache-before-DB 4 + hop count 4 + DNS 1 +
@@ -15,20 +15,15 @@ export function scoreLatency(
   const passed: string[] = [];
   let score = 0;
 
-  const connectedNodes = nodes.filter((n) => graph.reachable.has(n.id));
-  // NOTE: these hold ARCHITECTURAL ROLES, not component ids. Matching on raw
-  // ids is what silently broke scoring when the catalog moved to AWS names —
-  // every check for "cache"/"nosql-db" returned false and the reference
-  // solutions fell to 27/100. rolesOf() maps a service to its concept plus
-  // everything it satisfies, so Aurora counts as a SQL database.
-  const connectedIds = new Set(connectedNodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
-  const placedIds = new Set(nodes.flatMap((n) => [...rolesOf(String(n.data.componentId))]));
+  const ctx = ruleContext(nodes, graph);
+  const { connectedNodes, placedIds } = ctx;
 
   // CDN for static content (3 pts)
-  if (connectedIds.has("cdn")) {
+  const cdn = presenceOf(ctx, "cdn");
+  if (cdn === "connected") {
     score += 3;
     passed.push("CDN serves content from edge locations, cutting latency from 200ms+ to <20ms for static assets");
-  } else if (placedIds.has("cdn")) {
+  } else if (cdn === "placed") {
     feedback.push(
       "You placed a CDN but it isn't connected to the request path. Put it in front of your origin (e.g., DNS → CDN → Load Balancer) so users actually hit the edge first."
     );
@@ -99,10 +94,11 @@ export function scoreLatency(
   }
 
   // DNS entry point (1 pt)
-  if (connectedIds.has("dns")) {
+  const dns = presenceOf(ctx, "dns");
+  if (dns === "connected") {
     score += 1;
     passed.push("DNS-based geo-routing can direct users to the nearest region, reducing cross-region latency");
-  } else if (placedIds.has("dns")) {
+  } else if (dns === "placed") {
     feedback.push(
       "You placed DNS but it isn't connected to the request path. Make it the entry point (DNS → CDN/Load Balancer) so geo-routing actually applies."
     );
@@ -113,10 +109,11 @@ export function scoreLatency(
   }
 
   // Async offloading heavy work (4 pts)
-  if (connectedIds.has("message-queue")) {
+  const queue = presenceOf(ctx, "message-queue");
+  if (queue === "connected") {
     score += 4;
     passed.push("Message queue offloads heavy processing from the request path, keeping responses fast");
-  } else if (placedIds.has("message-queue")) {
+  } else if (queue === "placed") {
     feedback.push(
       "You placed a Message Queue but it isn't connected to the request path. Connect a producer (e.g., App Server) to it so heavy work can actually be enqueued instead of blocking responses."
     );
@@ -127,10 +124,11 @@ export function scoreLatency(
   }
 
   // Load balancer for connection reuse (2 pts)
-  if (connectedIds.has("load-balancer")) {
+  const lb = presenceOf(ctx, "load-balancer");
+  if (lb === "connected") {
     score += 2;
     passed.push("Load balancer enables connection pooling and keep-alive, though it adds an extra network hop");
-  } else if (placedIds.has("load-balancer")) {
+  } else if (lb === "placed") {
     feedback.push(
       "You placed a Load Balancer but it isn't connected to the request path. Wire traffic through it so connection pooling and keep-alive actually apply."
     );
@@ -141,12 +139,11 @@ export function scoreLatency(
   }
 
   // Low-latency data store choice (2 pts) — must be on a connected path
-  const hasLowLatencyStore =
-    connectedIds.has("cache") || connectedIds.has("nosql-db");
-  if (hasLowLatencyStore) {
+  const lowLatencyStore = presenceOf(ctx, "cache", "nosql-db");
+  if (lowLatencyStore === "connected") {
     score += 2;
     passed.push("Using low-latency data stores (in-memory cache or NoSQL) for fast data access");
-  } else if (placedIds.has("cache") || placedIds.has("nosql-db")) {
+  } else if (lowLatencyStore === "placed") {
     feedback.push(
       "You placed a low-latency store (Cache/NoSQL) but it isn't connected to the request path. Connect it so your hot path actually benefits from fast reads."
     );
