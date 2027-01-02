@@ -6,6 +6,7 @@ import { nodeIs, ruleContext } from "@/scoring/concepts";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
 import { countsAsStorage } from "@/data/semantics";
+import { API_GATEWAY_BULK_QPS } from "@/data/billing";
 
 // Point budget (max 20): capacity matched to load 3 + no per-request billing on
 // bulk traffic 2 + storage count 3 + cache savings 3 + no disconnected nodes 3 +
@@ -100,11 +101,17 @@ export function scoreCost(
   // API Gateway bills per request; at high traffic an ALB costs orders of
   // magnitude less for the same routing.
   const apiGwNodes = connectedNodes.filter((n) => nodeIs(n, "api-gateway"));
-  const pricey = apiGwNodes.find((n) => (Number(n.data.incomingQPS) || 0) > 20000);
+  // Delivered QPS from the metrics passed in with the score; the node-data
+  // fallback covers callers that scored a previously simulated canvas.
+  const deliveredQPSOf = (n: Node<ComponentNodeData>): number =>
+    metrics?.get(n.id)?.incomingQPS ?? (n.data.incomingQPS as number | undefined) ?? 0;
+  const pricey = apiGwNodes.find(
+    (n) => deliveredQPSOf(n) > API_GATEWAY_BULK_QPS,
+  );
   if (pricey) {
     feedback.push(
       "API Gateway is carrying " +
-        Math.round(Number(pricey.data.incomingQPS) / 1000) +
+        Math.round(deliveredQPSOf(pricey) / 1000) +
         "k req/s. It bills per request, so at this volume it costs orders of magnitude more than an ALB doing the same routing. Keep API Gateway where you need its authorization, throttling, and transformation features; use an ALB for raw traffic.",
     );
   } else {

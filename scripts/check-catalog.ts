@@ -28,6 +28,8 @@ import {
   isOutageExempt,
   isQueue,
 } from "../src/data/semantics";
+import { SERVICE_BILLING } from "../src/data/billing";
+import { MANUAL_PRICES } from "../src/data/manualPricing";
 
 const root = process.cwd();
 const errors: string[] = [];
@@ -335,6 +337,20 @@ for (const id of FREE_SERVICES) {
   if (!catalogIds.has(id)) {
     errors.push(`semantics.ts: FREE_SERVICES "${id}" is not a catalog entry`);
   }
+}
+
+// --- 21. The billing table must name real catalog entries ---
+for (const id of Object.keys(SERVICE_BILLING)) {
+  if (!catalogIds.has(id)) {
+    errors.push(`billing.ts: SERVICE_BILLING "${id}" is not a catalog entry`);
+  }
+}
+
+// --- 22. Manual rates are pinned so a silent change is a build failure ---
+if (MANUAL_PRICES.efs.storageGBMonth !== 0.3) {
+  errors.push(
+    `manualPricing.ts: EFS storage pinned at $0.30/GB-mo but is $${MANUAL_PRICES.efs.storageGBMonth}/GB-mo`,
+  );
 }
 
 // NOTE: behavioural assertions (scoring floors, tick convergence) live in
