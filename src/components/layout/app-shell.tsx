@@ -1,16 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ReactFlowProvider, type Node } from "@xyflow/react";
+import { ReactFlowProvider } from "@xyflow/react";
 import { X } from "lucide-react";
 import { TopBar } from "./top-bar";
 import { Sidebar } from "@/components/sidebar/Sidebar";
 import { RightPanel } from "@/components/panel/RightPanel";
 import { DesignCanvas } from "@/components/canvas/DesignCanvas";
 import { useAppStore } from "@/store/appStore";
-import { useCanvasStore, type ComponentNodeData } from "@/store/canvasStore";
+import { useCanvasStore } from "@/store/canvasStore";
 import { useSimulationStore } from "@/store/simulationStore";
-import { runTickedSimulation } from "@/engine/ticks";
+import { analyze, componentNodesOf, metricsToUpdates } from "@/engine/analyze";
 import { scoreDesign } from "@/scoring/scorer";
 import { PROBLEMS } from "@/data/problems";
 import { loadReferenceIntoTab } from "@/lib/loadReference";
@@ -121,9 +121,7 @@ export function AppShell() {
     const { nodes, edges } = useCanvasStore.getState();
     const { config } = useSimulationStore.getState();
 
-    const componentNodes = nodes.filter((n) => n.type !== "text") as Node<ComponentNodeData>[];
-
-    if (componentNodes.length === 0) {
+    if (componentNodesOf(nodes).length === 0) {
       useAppStore.getState().showToast("No components to simulate", "info");
       return;
     }
@@ -138,22 +136,9 @@ export function AppShell() {
       // Always time-stepped now. Under the "steady" scenario this converges to
       // exactly what the snapshot engine computed — check-catalog asserts it —
       // so scoring and cost keep reading the same final-tick numbers as before.
-      const result = runTickedSimulation(componentNodes, edges, config.requestsPerSec, {
-        scenario: config.scenario,
-        readRatio: config.readRatio,
-        autoscaling: config.autoscaling,
-        retryRate: config.retryRate,
-      });
+      const result = analyze(nodes, edges, config);
 
-      const updates = new Map<string, Record<string, unknown>>();
-      for (const [nodeId, metrics] of result.nodeMetrics) {
-        updates.set(nodeId, {
-          utilization: metrics.utilization,
-          status: metrics.status,
-          isBottleneck: metrics.isBottleneck,
-        });
-      }
-      useCanvasStore.getState().updateAllNodeData(updates);
+      useCanvasStore.getState().updateAllNodeData(metricsToUpdates(result.nodeMetrics));
 
       useSimulationStore.getState().setResult(result);
       useSimulationStore.getState().setRunning(false);
@@ -163,14 +148,17 @@ export function AppShell() {
 
   const handleScore = useCallback(() => {
     const { nodes, edges } = useCanvasStore.getState();
-    const componentNodes = nodes.filter((n) => n.type !== "text") as Node<ComponentNodeData>[];
+    const componentNodes = componentNodesOf(nodes);
 
     if (componentNodes.length === 0) {
       useAppStore.getState().showToast("No components to score", "info");
       return;
     }
 
-    const result = scoreDesign(componentNodes, edges);
+    // Pass the latest simulation's metrics explicitly — the cost rule reads
+    // them instead of runtime fields written back onto node data.
+    const metrics = useSimulationStore.getState().result?.nodeMetrics ?? null;
+    const result = scoreDesign(componentNodes, edges, metrics);
     useSimulationStore.getState().setScoreResult(result);
     useSimulationStore.getState().setShowScore(true);
     useAppStore.getState().setActiveRightTab("score");

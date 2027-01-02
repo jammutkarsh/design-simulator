@@ -1,6 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { ScoreResult, ScoringGraph } from "@/types/scoring";
+import type { NodeMetrics } from "@/types/simulation";
 import { prepareGraph, reachableFrom } from "@/engine/designGraph";
 import { scoreScalability } from "./rules/scalability";
 import { scoreAvailability } from "./rules/availability";
@@ -54,7 +55,13 @@ export function buildScoringGraph(
 
 export function scoreDesign(
   nodes: Node<ComponentNodeData>[],
-  edges: Edge[]
+  edges: Edge[],
+  /**
+   * Metrics from the latest simulation, when one has run. Passed explicitly so
+   * the cost rule's capacity check is an ordering contract in the interface,
+   * not a hidden read of runtime fields written back onto node data.
+   */
+  metrics?: Map<string, NodeMetrics> | null
 ): ScoreResult {
   if (nodes.length === 0) {
     return {
@@ -72,7 +79,7 @@ export function scoreDesign(
     scoreScalability(nodes, edges, graph),
     scoreAvailability(nodes, edges, graph),
     scoreLatency(nodes, edges, graph),
-    scoreCost(nodes, edges, graph),
+    scoreCost(nodes, edges, graph, metrics),
     scoreTradeoffs(nodes, edges, graph),
   ];
 

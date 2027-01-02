@@ -21,6 +21,7 @@ import {
   type SnapshotEdge,
   type SnapshotNode,
 } from "@/lib/aiMentor";
+import { nodeLabels } from "@/engine/analyze";
 
 const inputClass =
   "w-full rounded-md border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs text-zinc-200 placeholder-zinc-500 outline-none focus:border-cyan-600 focus:ring-1 focus:ring-cyan-600/50";
@@ -173,7 +174,7 @@ export function AiMentorPanel() {
       };
     });
 
-    const labelOf = new Map(nodes.map((n) => [n.id, String(n.data?.label ?? n.id)]));
+    const labelOf = nodeLabels(nodes);
     const snapshotEdges: SnapshotEdge[] = (edges as Edge<CustomEdgeData>[]).map((e) => ({
       sourceLabel: labelOf.get(e.source) ?? e.source,
       targetLabel: labelOf.get(e.target) ?? e.target,

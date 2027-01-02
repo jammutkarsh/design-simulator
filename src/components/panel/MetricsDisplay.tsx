@@ -3,6 +3,7 @@
 import { useSimulationStore } from "@/store/simulationStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { Activity } from "lucide-react";
+import { nodeLabels } from "@/engine/analyze";
 
 const STATUS_COLOR: Record<string, string> = {
   healthy: "bg-emerald-500",
@@ -43,6 +44,7 @@ export function MetricsDisplay() {
   const sortedMetrics = [...result.nodeMetrics.values()].sort(
     (a, b) => b.utilization - a.utilization
   );
+  const labels = nodeLabels(nodes);
 
   return (
     <div className="space-y-3">
@@ -83,8 +85,7 @@ export function MetricsDisplay() {
       <div className="max-h-[300px] overflow-y-auto">
         <div className="space-y-1.5">
           {sortedMetrics.map((m) => {
-            const node = nodes.find((n) => n.id === m.nodeId);
-            const label = (node?.data as Record<string, unknown>)?.label as string ?? m.nodeId;
+            const label = labels.get(m.nodeId) ?? m.nodeId;
             return (
               <div
                 key={m.nodeId}

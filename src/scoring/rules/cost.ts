@@ -1,6 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
+import type { NodeMetrics } from "@/types/simulation";
 import { nodeIs, ruleContext } from "@/scoring/concepts";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
@@ -12,7 +13,9 @@ import { countsAsStorage } from "@/data/semantics";
 export function scoreCost(
   nodes: Node<ComponentNodeData>[],
   edges: Edge[],
-  graph: ScoringGraph
+  graph: ScoringGraph,
+  /** Metrics from the run being scored; the capacity check reads these, not node data. */
+  metrics?: Map<string, NodeMetrics> | null
 ): CategoryScore {
   const feedback: string[] = [];
   const passed: string[] = [];
@@ -34,11 +37,18 @@ export function scoreCost(
   // are not using. Absolute dollars would not work here — a URL shortener and a
   // video platform have wildly different legitimate budgets — but utilization
   // is comparable across every problem.
-  const simulated = connectedNodes.filter(
-    (n) => typeof n.data.utilization === "number" && (n.data.incomingQPS ?? 1) !== 0,
-  );
+  //
+  // Utilization comes from the metrics passed in with the score, falling back
+  // to runtime fields on node data for callers that score a previously
+  // simulated canvas without threading the metrics through.
+  const utilizationOf = (n: Node<ComponentNodeData>): number | undefined => {
+    const m = metrics?.get(n.id);
+    if (typeof m?.utilization === "number") return m.utilization;
+    return n.data.utilization as number | undefined;
+  };
+  const simulated = connectedNodes.filter((n) => typeof utilizationOf(n) === "number");
   const idleExpensive = connectedNodes.filter((n) => {
-    const u = n.data.utilization;
+    const u = utilizationOf(n);
     return typeof u === "number" && u > 0 && u < 0.1 && (Number(n.data.replicas) || 1) > 1;
   });
   // "Right-size it" is only actionable when the node has a knob to turn: a
@@ -50,7 +60,7 @@ export function scoreCost(
     return (spec?.params.length ?? 0) > 0 || (Number(n.data.replicas) || 1) > 1;
   };
   const overSized = connectedNodes.filter((n) => {
-    const u = n.data.utilization;
+    const u = utilizationOf(n);
     return typeof u === "number" && u > 0 && u < 0.05 && hasSizingKnobs(n);
   });
 
@@ -81,7 +91,7 @@ export function scoreCost(
       "You are paying for capacity you are not using: " +
         String(worst.data.label) +
         " is at " +
-        Math.round((Number(worst.data.utilization) || 0) * 100) +
+        Math.round((Number(utilizationOf(worst)) || 0) * 100) +
         "% utilization. Right-size it, or reduce the instance count — over-provisioning is the most common source of avoidable AWS spend.",
     );
   }

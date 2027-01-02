@@ -5,6 +5,7 @@ import { AlertTriangle } from "lucide-react";
 import { useSimulationStore } from "@/store/simulationStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { SCENARIOS, type ScenarioId, type TickSnapshot } from "@/engine/ticks";
+import { metricsToUpdates } from "@/engine/analyze";
 
 const ORDER: ScenarioId[] = ["steady", "spike", "ramp", "outage"];
 
@@ -28,15 +29,7 @@ export function ScenarioControls() {
     setTick(t);
     const snap = series?.[t];
     if (!snap) return;
-    const updates = new Map<string, Record<string, unknown>>();
-    for (const [nodeId, m] of snap.nodeMetrics) {
-      updates.set(nodeId, {
-        utilization: m.utilization,
-        status: m.status,
-        isBottleneck: m.isBottleneck,
-      });
-    }
-    updateAllNodeData(updates);
+    updateAllNodeData(metricsToUpdates(snap.nodeMetrics));
   }
 
   const current = tick !== null && series ? series[tick] : series?.[series.length - 1];
