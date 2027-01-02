@@ -53,7 +53,7 @@ export function CostReport() {
     <div className="space-y-3">
       <div className="rounded-md border border-zinc-700 bg-zinc-800/50 px-3 py-3">
         <p className="text-[11px] uppercase tracking-wider text-zinc-500">Estimated monthly</p>
-        <p className="mt-0.5 font-mono text-2xl tabular-nums text-cyan-400">
+        <p className="mt-0.5 font-mono text-2xl tabular-nums text-cyan-600 dark:text-cyan-400">
           {usd(cost.monthlyTotal)}
         </p>
         <p className="mt-1 text-[11px] text-zinc-500">

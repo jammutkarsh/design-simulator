@@ -231,7 +231,7 @@ function ResultRow({ label, value, highlight }: ResultRowProps) {
       <span className="text-xs text-zinc-400">{label}</span>
       <span
         className={`font-mono text-xs font-medium ${
-          highlight ? "text-cyan-600 dark:text-cyan-500" : "text-zinc-300"
+          highlight ? "text-cyan-700 dark:text-cyan-500" : "text-zinc-300"
         }`}
       >
         {value}
