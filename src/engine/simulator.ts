@@ -10,17 +10,7 @@ import {
   LATENCY_SPIKE_MULTIPLIER,
 } from "./constants";
 import { entryIds, longestPathLatency, prepareGraph } from "./designGraph";
-
-/** Component IDs that split (load-balance) traffic across children. */
-const LOAD_BALANCING_COMPONENTS = new Set([
-  "load-balancer",
-  "api-gateway",
-  "alb",
-  "nlb",
-]);
-
-/** Categories a cache can plausibly sit in front of. */
-const DATASTORE_CATEGORIES = new Set(["database", "storage", "analytics"]);
+import { isCacheableTarget, isLoadBalancer } from "@/data/semantics";
 
 const ZERO: Traffic = { reads: 0, writes: 0 };
 const total = (t: Traffic): number => t.reads + t.writes;
@@ -162,7 +152,7 @@ export function runSimulation(
     const children = graph.adjacency.get(nodeId) ?? [];
     if (children.length === 0) return result;
 
-    if (LOAD_BALANCING_COMPONENTS.has(nodeMap.get(nodeId)!.data.componentId)) {
+    if (isLoadBalancer(String(nodeMap.get(nodeId)!.data.componentId))) {
       const share = scale(output, 1 / children.length);
       for (const childId of children) result.set(childId, share);
       return result;
@@ -174,7 +164,7 @@ export function runSimulation(
     });
     const stores = children.filter((id) => {
       const child = nodeMap.get(id);
-      return child ? DATASTORE_CATEGORIES.has(String(child.data.category)) : false;
+      return child ? isCacheableTarget(String(child.data.componentId)) : false;
     });
     const cacheSet = new Set(caches);
     const storeSet = new Set(stores.filter((id) => !cacheSet.has(id)));

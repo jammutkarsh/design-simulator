@@ -2,7 +2,7 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { NodeMetrics, SimulationResult } from "@/types/simulation";
 import { runSimulation } from "@/engine/simulator";
-import { resolveComponentId } from "@/data/conceptMap";
+import { isOutageExempt, isQueue as isQueueService } from "@/data/semantics";
 
 /**
  * Time-stepped simulation.
@@ -87,9 +87,6 @@ export interface TickResult extends SimulationResult {
   retryStorm: boolean;
 }
 
-/** Services that buffer work rather than shedding it. */
-const QUEUE_SERVICES = new Set(["sqs", "kinesis", "msk", "eventbridge", "sns"]);
-
 /** Hard ceiling on offered load, as a multiple of baseline. Prevents a hang. */
 const RETRY_STORM_CAP = 5;
 
@@ -100,7 +97,7 @@ const RETRY_STORM_FLAG = 2;
 const MAX_SCALE = 4;
 
 function isQueue(node: Node<ComponentNodeData>): boolean {
-  return QUEUE_SERVICES.has(resolveComponentId(String(node.data.componentId)));
+  return isQueueService(String(node.data.componentId));
 }
 
 /**
@@ -265,6 +262,5 @@ function deriveNodeCapacity(node: Node<ComponentNodeData>): number {
 
 /** Entry-ish nodes keep serving during an outage — the outage hits consumers. */
 function isEntryish(node: Node<ComponentNodeData>): boolean {
-  const id = resolveComponentId(String(node.data.componentId));
-  return id === "route53" || id === "cloudfront" || id === "alb" || id === "nlb";
+  return isOutageExempt(String(node.data.componentId));
 }

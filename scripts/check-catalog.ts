@@ -19,6 +19,15 @@ import { PROBLEMS } from "../src/data/problems";
 import { validateConnection, SERVICE_PORTS } from "../src/data/connectionRules";
 import { SERVICE_CONFIG, deriveCapacity, defaultConfig } from "../src/data/serviceConfig";
 import { INSTANCE_FAMILIES } from "../src/data/instanceFamilies";
+import {
+  FREE_SERVICES,
+  isCache,
+  isDurableStore,
+  isEdgeService,
+  isLoadBalancer,
+  isOutageExempt,
+  isQueue,
+} from "../src/data/semantics";
 
 const root = process.cwd();
 const errors: string[] = [];
@@ -284,6 +293,47 @@ for (const c of SYSTEM_COMPONENTS) {
     errors.push(
       `serviceConfig.ts: "${c.id}" derives ${derived.maxQPS} QPS at defaults but the catalog says ${c.maxQPS} (${derived.explanation})`,
     );
+  }
+}
+
+// --- 19. Derived catalog semantics must keep their pinned extension ---
+// The semantics module derives what a service IS from concept roles. Pin each
+// predicate's extension so a catalog edit that changes what "queue" or
+// "durable store" means fails the build instead of silently changing the tick
+// model, the rubric, or the bill.
+const pinnedSemantics: Record<string, readonly string[]> = {
+  isLoadBalancer: ["alb", "nlb", "api-gateway"],
+  isQueue: ["sqs", "kinesis", "msk", "eventbridge", "sns", "firehose", "mq", "iot-core"],
+  isDurableStore: ["rds", "aurora", "documentdb", "dynamodb", "s3", "efs", "fsx", "timestream", "neptune"],
+  isCache: ["elasticache"],
+  isEdgeService: ["alb", "nlb", "api-gateway", "cloudfront", "amplify"],
+  isOutageExempt: ["route53", "cloudfront", "alb", "nlb"],
+};
+const semanticsFns: Record<string, (id: string) => boolean> = {
+  isLoadBalancer,
+  isQueue,
+  isDurableStore,
+  isCache,
+  isEdgeService,
+  isOutageExempt,
+};
+for (const [name, expected] of Object.entries(pinnedSemantics)) {
+  const actual = SYSTEM_COMPONENTS
+    .filter((c) => semanticsFns[name](c.id))
+    .map((c) => c.id)
+    .sort();
+  const wanted = [...expected].sort();
+  if (JSON.stringify(actual) !== JSON.stringify(wanted)) {
+    errors.push(
+      `semantics.ts: ${name} covers [${actual.join(", ")}] but is pinned to [${wanted.join(", ")}] — the catalog drifted, or the pin needs a conscious update`,
+    );
+  }
+}
+
+// --- 20. The free-services list must name real catalog entries ---
+for (const id of FREE_SERVICES) {
+  if (!catalogIds.has(id)) {
+    errors.push(`semantics.ts: FREE_SERVICES "${id}" is not a catalog entry`);
   }
 }
 

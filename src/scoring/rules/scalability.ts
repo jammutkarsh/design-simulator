@@ -2,11 +2,11 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
 import { rolesOf } from "@/scoring/concepts";
+import { isComputeCategory } from "@/data/semantics";
 
 // Point budget (max 20): LB 3 + scalable compute 3 + cache 3 + queue 3 +
 // DB scaling 3 + CDN 3 + LB->compute wiring 2 = 20
 // ECS/EKS/Fargate live under "containers" — an app tier all the same.
-const COMPUTE_CATEGORIES = new Set(["compute", "containers"]);
 
 export function scoreScalability(
   nodes: Node<ComponentNodeData>[],
@@ -33,10 +33,10 @@ export function scoreScalability(
   const hasQueue = connectedIds.has("message-queue");
   const hasCDN = connectedIds.has("cdn");
   const hasScalableCompute = connectedNodes.some(
-    (n) => COMPUTE_CATEGORIES.has(String(n.data.category)) && n.data.scalable
+    (n) => isComputeCategory(String(n.data.componentId)) && n.data.scalable
   );
   const placedScalableCompute = nodes.some(
-    (n) => COMPUTE_CATEGORIES.has(String(n.data.category)) && n.data.scalable
+    (n) => isComputeCategory(String(n.data.componentId)) && n.data.scalable
   );
   // NoSQL databases scale horizontally out of the box (replicas=1 is fine);
   // SQL needs explicit read replicas to scale reads. Roles, not ids — the
@@ -144,7 +144,7 @@ export function scoreScalability(
       for (const child of graph.adjacency.get(id) ?? []) {
         if (visited.has(child)) continue;
         visited.add(child);
-        if (COMPUTE_CATEGORIES.has(String(nodeMap.get(child)?.data.category))) return true;
+        if (isComputeCategory(String(nodeMap.get(child)?.data.componentId))) return true;
         queue.push(child);
       }
     }
@@ -158,7 +158,7 @@ export function scoreScalability(
       for (const childId of children) {
         const target = nodeMap.get(childId);
         if (!target) continue;
-        if (COMPUTE_CATEGORIES.has(String(target.data.category))) {
+        if (isComputeCategory(String(target.data.componentId))) {
           lbToCompute = true;
           break outer;
         }

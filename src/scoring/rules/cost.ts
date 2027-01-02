@@ -4,6 +4,7 @@ import type { CategoryScore, ScoringGraph } from "@/types/scoring";
 import { rolesOf, nodeIs } from "@/scoring/concepts";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
+import { countsAsStorage } from "@/data/semantics";
 
 // Point budget (max 20): capacity matched to load 3 + no per-request billing on
 // bulk traffic 2 + storage count 3 + cache savings 3 + no disconnected nodes 3 +
@@ -105,8 +106,7 @@ export function scoreCost(
   // Appropriate storage choice (3 pts)
   // Databases moved to their own category when the catalog went AWS; counting
   // only "storage" would miss RDS and DynamoDB entirely.
-  const DATA_CATEGORIES = new Set(["storage", "database"]);
-  const storageNodes = nodes.filter((n) => DATA_CATEGORIES.has(String(n.data.category)));
+  const storageNodes = nodes.filter((n) => countsAsStorage(String(n.data.componentId)));
   if (storageNodes.length >= 1 && storageNodes.length <= 5) {
     score += 3;
     passed.push("Appropriate number of storage components — each serves a distinct purpose");

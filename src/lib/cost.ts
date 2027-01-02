@@ -4,6 +4,7 @@ import type { NodeMetrics } from "@/types/simulation";
 import { INSTANCE_HOURLY, REGION_MULTIPLIER, PRICING } from "@/data/pricing";
 import { SERVICE_CONFIG, defaultConfig } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
+import { isFreeService } from "@/data/semantics";
 
 /** Billable hours in an average month (AWS convention). */
 const HOURS_PER_MONTH = 730;
@@ -226,7 +227,7 @@ export function estimateCost(
       }
       default:
         // Services with an instance line are priced; the rest we do not claim to price.
-        if (!sizeParam && spec && !FREE_SERVICES.has(id)) {
+        if (!sizeParam && spec && !isFreeService(id)) {
           unpriced.add(label);
         }
     }
@@ -241,15 +242,3 @@ export function estimateCost(
     unpriced: [...unpriced].sort((a, b) => a.localeCompare(b)),
   };
 }
-
-/**
- * Services that genuinely cost nothing to have on a diagram — control-plane
- * and boundary constructs. Listing them explicitly keeps them out of the
- * "not priced" warning, which is reserved for real gaps in our data.
- */
-const FREE_SERVICES = new Set([
-  "vpc", "iam", "privatelink", "cloud-map", "app-mesh", "appconfig",
-  "route53", "waf", "cognito", "secrets-manager", "kms", "sns", "sqs",
-  "eventbridge", "eventbridge-scheduler", "step-functions", "appsync",
-  "cloudwatch", "xray", "alb", "nlb", "global-accelerator", "custom",
-]);

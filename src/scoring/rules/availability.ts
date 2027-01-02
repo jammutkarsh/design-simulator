@@ -2,16 +2,7 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
 import { rolesOf } from "@/scoring/concepts";
-
-/** Stores whose replicas constitute real data redundancy (a cache is not durable). */
-const DURABLE_STORES = new Set([
-  "sql-db",
-  "nosql-db",
-  "object-storage",
-  "timeseries-db",
-  "graph-db",
-  "file-store",
-]);
+import { isDurableStore, isEdgeService } from "@/data/semantics";
 
 // Point budget (max 20): SPOF 3 + DB redundancy 3 + multi-path 3 +
 // monitoring 3 + overload protection 3 + graceful degradation 3 + queue 2 = 20
@@ -49,8 +40,7 @@ export function scoreAvailability(
   // Check DB redundancy (3 pts) — only durable stores count; a replicated
   // cache doesn't protect your data if the database goes down.
   const isReplicatedDurableStore = (n: Node<ComponentNodeData>) =>
-    [...rolesOf(String(n.data.componentId))].some((r) => DURABLE_STORES.has(r)) &&
-    (n.data.replicas || 1) > 1;
+    isDurableStore(String(n.data.componentId)) && (n.data.replicas || 1) > 1;
   const hasReplicatedStorage = connectedNodes.some(isReplicatedDurableStore);
   const placedReplicatedStorage = nodes.some(isReplicatedDurableStore);
   if (hasReplicatedStorage) {
@@ -72,10 +62,9 @@ export function scoreAvailability(
   }
 
   // Check multi-path (3 pts) — duplicates must be on the connected request path
-  const entryComponents = ["load-balancer", "api-gateway", "cdn"];
   const entryWithMultipleDownstream = connectedNodes.some(
     (n) =>
-      [...rolesOf(String(n.data.componentId))].some((r) => entryComponents.includes(r)) &&
+      isEdgeService(String(n.data.componentId)) &&
       (graph.adjacency.get(n.id)?.length ?? 0) >= 2
   );
   const componentTypeCounts = new Map<string, number>();
