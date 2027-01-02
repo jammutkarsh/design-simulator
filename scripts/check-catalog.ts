@@ -5,10 +5,10 @@
  * convention alone. Runs as part of `npm run build`, so a broken reference
  * fails the build instead of silently dropping a node on the canvas.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { SYSTEM_COMPONENTS, COMPONENT_CATEGORIES } from "../src/data/components";
-import { CONCEPT_DEFAULT, PATTERN_CONCEPTS, resolveComponentId } from "../src/data/conceptMap";
+import { CONCEPT_DEFAULT, CONCEPTS, PATTERN_CONCEPTS, VENDOR_SERVICES, resolveComponentId } from "../src/data/conceptMap";
 import type { Concept } from "../src/types/component";
 import {
   AWS_REGIONS,
@@ -16,6 +16,7 @@ import {
   UNKNOWN_AVAILABILITY,
 } from "../src/data/regionAvailability";
 import { PROBLEMS } from "../src/data/problems";
+import { CONCEPT_LIBRARY } from "../src/data/conceptLibrary";
 import { validateConnection, SERVICE_PORTS } from "../src/data/connectionRules";
 import { SERVICE_CONFIG, deriveCapacity, defaultConfig } from "../src/data/serviceConfig";
 import { INSTANCE_FAMILIES } from "../src/data/instanceFamilies";
@@ -35,45 +36,35 @@ const root = process.cwd();
 const errors: string[] = [];
 const catalogIds = new Set(SYSTEM_COMPONENTS.map((c) => c.id));
 
-function read(p: string): string {
-  return readFileSync(join(root, p), "utf8");
-}
-
-const problemsSrc = read("src/data/problems.ts");
-const conceptSrc = read("src/data/conceptLibrary.ts");
-
 // --- 1. Every componentId referenced by content must resolve ---
 // learningPath.ts is deliberately NOT checked: its `concepts` are topic
 // strings ("caching", "quadtree"), not component ids.
-for (const [file, src] of [
-  ["problems.ts", problemsSrc],
-  ["conceptLibrary.ts", conceptSrc],
+for (const [file, ids] of [
+  ["problems.json", PROBLEMS.flatMap((p) => p.referenceSolution.nodes.map((n) => n.componentId))],
+  ["conceptLibrary.ts", Object.values(CONCEPT_LIBRARY).map((c) => c.componentId)],
 ] as const) {
-  for (const m of src.matchAll(/componentId: "([^"]+)"/g)) {
+  for (const id of ids) {
     // Content speaks the generic vocabulary; the bridge translates it.
-    const resolved = resolveComponentId(m[1]);
+    const resolved = resolveComponentId(id);
     if (!catalogIds.has(resolved)) {
-      const via = resolved === m[1] ? "" : ` (via concept bridge -> "${resolved}")`;
-      errors.push(`${file}: componentId "${m[1]}"${via} does not resolve to a catalog entry`);
+      const via = resolved === id ? "" : ` (via concept bridge -> "${resolved}")`;
+      errors.push(`${file}: componentId "${id}"${via} does not resolve to a catalog entry`);
     }
   }
 }
 
 // --- 2. No reference solution may contain the same componentId twice ---
-const solutions = [
-  ...problemsSrc.matchAll(/referenceSolution:\s*\{\s*nodes:\s*\[([\s\S]*?)\]/g),
-];
-solutions.forEach((block, i) => {
+PROBLEMS.forEach((problem, i) => {
   // Compare RESOLVED ids: two different generic ids collapsing onto one AWS
   // service is the failure that renders duplicate identical nodes.
-  const raw = [...block[1].matchAll(/componentId: "([^"]+)"/g)].map((m) => m[1]);
   const seen = new Map<string, string>();
-  for (const id of raw) {
+  for (const node of problem.referenceSolution.nodes) {
+    const id = node.componentId;
     const resolved = resolveComponentId(id);
     const prior = seen.get(resolved);
     if (prior !== undefined) {
       const how = prior === id ? `"${id}" twice` : `"${prior}" and "${id}" both -> "${resolved}"`;
-      errors.push(`problems.ts: reference solution #${i} uses ${how}`);
+      errors.push(`problems.json: reference solution #${i} ("${problem.id}") uses ${how}`);
     }
     seen.set(resolved, id);
   }
@@ -142,6 +133,24 @@ for (const [concept, target] of Object.entries(CONCEPT_DEFAULT)) {
     errors.push(
       `components.ts: "${target}" is the default for concept "${concept}" but declares neither concept nor satisfies for it — scoring will never credit it`,
     );
+  }
+}
+
+// --- 7c. The JSON concept list and the aws vendor map must agree ---
+// vendors.json carries both `concepts` (the canonical vocabulary) and
+// `vendors.aws` (the resolution map). If they drift, the MCP interchange and
+// the bridge disagree about what a "concept" even is.
+{
+  const awsKeys = new Set(Object.keys(VENDOR_SERVICES.aws ?? {}));
+  for (const concept of CONCEPTS) {
+    if (!awsKeys.has(concept)) {
+      errors.push(`vendors.json: concept "${concept}" is listed but has no aws entry`);
+    }
+  }
+  for (const key of awsKeys) {
+    if (!CONCEPTS.includes(key as Concept)) {
+      errors.push(`vendors.json: aws entry "${key}" is not in the concepts list`);
+    }
   }
 }
 
@@ -366,10 +375,10 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-// The empty `{ nodes: [], edges: [] }` default used for custom problems also
-// matches the block regex; count only solutions that actually place components.
-const populatedSolutions = solutions.filter((b) =>
-  /componentId: "/.test(b[1]),
+// Count only solutions that actually place components (custom problems get an
+// empty `{ nodes: [], edges: [] }` default).
+const populatedSolutions = PROBLEMS.filter(
+  (p) => p.referenceSolution.nodes.length > 0,
 ).length;
 
 console.log(

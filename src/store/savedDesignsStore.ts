@@ -8,10 +8,18 @@ import { useSimulationStore } from "./simulationStore";
 import { useCustomProblemsStore } from "./customProblemsStore";
 import { safeLocalStorage } from "./safeStorage";
 import { PROBLEMS } from "@/data/problems";
+import { conceptOf } from "@/data/conceptMap";
 import { upgradeNodeData } from "@/data/upgradeNodeData";
 
 export interface SerializedComponentData {
   componentId: string;
+  /**
+   * The vendor-neutral concept this node represents ("dns", "cdn", …), derived
+   * from the catalog at save time. Null for user-created custom components.
+   * Consumers that don't care which vendor resolved the concept (the MCP
+   * interchange, future GCP/Azure toggles) read this instead of componentId.
+   */
+  concept?: string | null;
   label: string;
   icon: string;
   category: string;
@@ -100,6 +108,7 @@ export function serializeNodes(
       ...base,
       data: {
         componentId: n.data.componentId,
+        concept: conceptOf(n.data.componentId as string) ?? null,
         label: n.data.label,
         icon: n.data.icon,
         category: n.data.category,
