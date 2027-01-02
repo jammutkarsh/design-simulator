@@ -20,6 +20,10 @@ instead of a local file.
   `/mcp*` and `/share` on the site's own domain; everything else stays on
   Pages. `systemforge-mcp.jammutkarsh.workers.dev` also works.)
 - Share API: `POST https://system-design.utkarshchourasia.in/share`
+- Save API: `POST https://system-design.utkarshchourasia.in/save` — upserts a
+  design under its stable id (`{ ...envelope, id }`); every save of the same
+  design lands on ONE row. The site's manual save, auto-save (before switching
+  problems), and Send-to-agent all use it.
 - Table: `designs(token TEXT PRIMARY KEY, data TEXT /* envelope JSON blob */,
   created_at INTEGER)`, rows pruned by the daily cron after 7 days.
 - Site variables (build): `NEXT_PUBLIC_AGENT_API_URL =

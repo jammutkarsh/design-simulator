@@ -116,7 +116,8 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
       return;
     }
     try {
-      await shareDesignWithAgent(nodes, edges, name, strokes);
+      const canvas = useCanvasStore.getState();
+      await shareDesignWithAgent(nodes, edges, name, strokes, canvas.activeTabId);
       useAppStore.getState().showToast("Design shared with your agent", "success");
     } catch (err) {
       useAppStore

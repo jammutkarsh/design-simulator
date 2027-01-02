@@ -18,6 +18,7 @@ import { useAppStore } from "@/store/appStore";
 import { useHasHydrated } from "@/store/hydration";import { getComponentById } from "@/data/componentLookup";
 import { Lock } from "lucide-react";
 import { PenOverlay } from "./PenOverlay";
+import { DesignTabs } from "./DesignTabs";
 
 export function DesignCanvas() {
   const reactFlowWrapper = useRef<HTMLDivElement>(null);
@@ -177,6 +178,7 @@ export function DesignCanvas() {
 
   return (
     <div ref={reactFlowWrapper} className="relative flex-1 flex flex-col">
+      <DesignTabs />
       <div className="relative flex-1 bg-background">
       <ReactFlow
         className="sf-canvas h-full w-full"

@@ -212,31 +212,35 @@ export function buildEnvelope(nodes: Node[], edges: Edge[], problemName: string,
 }
 
 /**
- * POSTs the current design to the deployed MCP worker, which stores it in D1
- * and returns a token + the MCP URL an agent should connect to. No-op when
- * NEXT_PUBLIC_AGENT_API_URL is not configured (the share button is hidden).
+ * UPSERTs the current design into D1 under its stable tab id (the same row
+ * every save) so the agent's get_design/list_designs see the latest state.
+ * No-op when NEXT_PUBLIC_AGENT_API_URL is not configured.
  */
 export async function shareDesignWithAgent(
   nodes: Node[],
   edges: Edge[],
   problemName: string,
-  strokes: Stroke[] = []
-): Promise<{ token: string; mcpUrl: string }> {
+  strokes: Stroke[] = [],
+  designId?: string,
+): Promise<{ id: string; mcpUrl: string }> {
   const base = process.env.NEXT_PUBLIC_AGENT_API_URL;
   if (!base) throw new Error("NEXT_PUBLIC_AGENT_API_URL is not configured");
   const headers: Record<string, string> = { "content-type": "application/json" };
   const agentToken = process.env.NEXT_PUBLIC_AGENT_TOKEN;
   if (agentToken) headers.authorization = `Bearer ${agentToken}`;
-  const res = await fetch(`${base.replace(/\/$/, "")}/share`, {
+  const res = await fetch(`${base.replace(/\/$/, "")}/save`, {
     method: "POST",
     headers,
-    body: JSON.stringify(buildEnvelope(nodes, edges, problemName, strokes)),
+    body: JSON.stringify({
+      ...buildEnvelope(nodes, edges, problemName, strokes),
+      id: designId,
+    }),
   });
   if (!res.ok) {
     const body = await res.text();
     throw new Error(`Share failed (${res.status}): ${body.slice(0, 200)}`);
   }
-  return (await res.json()) as { token: string; mcpUrl: string };
+  return (await res.json()) as { id: string; mcpUrl: string };
 }
 
 export function exportAsJSON(

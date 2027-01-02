@@ -23,6 +23,10 @@
     {
       "pattern": "system-design.utkarshchourasia.in/share",
       "zone_name": "utkarshchourasia.in"
+    },
+    {
+      "pattern": "system-design.utkarshchourasia.in/save",
+      "zone_name": "utkarshchourasia.in"
     }
   ],
   "triggers": {

@@ -5,6 +5,9 @@ import { X } from "lucide-react";
 import { useAppStore } from "@/store/appStore";
 import { useSavedDesignsStore } from "@/store/savedDesignsStore";
 import { useCustomProblemsStore } from "@/store/customProblemsStore";
+import { useCanvasStore } from "@/store/canvasStore";
+import { usePenStore } from "@/store/penStore";
+import { syncDesignToD1 } from "@/lib/syncDesign";
 import { PROBLEMS } from "@/data/problems";
 import { ModalShell } from "./ModalShell";
 
@@ -47,6 +50,12 @@ export function SaveDialog({ open, onClose }: SaveDialogProps) {
     const trimmed = name.trim();
     if (!trimmed) return;
     saveDesign(trimmed);
+    // The design also lands in D1, keyed by its tab id, so the agent sees it.
+    const canvas = useCanvasStore.getState();
+    const { strokes } = usePenStore.getState();
+    void syncDesignToD1(canvas.activeTabId, canvas.nodes, canvas.edges, trimmed, strokes).catch(
+      (err) => console.warn("save to agent failed", err),
+    );
     onClose();
   };
 

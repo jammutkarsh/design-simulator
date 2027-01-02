@@ -3,6 +3,7 @@ import type { Problem } from "@/types/problem";
 import { getComponentById } from "@/data/componentLookup";
 import { useCanvasStore, type ComponentNodeData } from "@/store/canvasStore";
 import { useAppStore } from "@/store/appStore";
+import { autoSaveActiveDesign } from "@/lib/syncDesign";
 import { layoutDepthMap, prepareGraph } from "@/engine/designGraph";
 
 /**
@@ -92,13 +93,23 @@ export function loadReferenceIntoTab(problem: Problem): void {
   const store = useCanvasStore.getState();
   const existing = store.tabs.find((t) => t.id === tabId);
 
+  // Opening a reference must never cost you work: auto-save the design you
+  // were drawing (upserts its single D1 row) before switching away.
+  autoSaveActiveDesign();
+
   if (existing) {
     if (store.activeTabId !== tabId) store.switchTab(tabId);
     return;
   }
 
   const { nodes, edges } = buildReferenceGraph(problem);
-  store.addTab({ id: tabId, label: `${problem.title} (Reference)`, nodes, edges });
+  store.addTab({
+    id: tabId,
+    label: `${problem.title} (Reference)`,
+    nodes,
+    edges,
+    problemId: problem.id,
+  });
 
   useAppStore
     .getState()

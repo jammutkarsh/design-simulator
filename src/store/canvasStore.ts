@@ -59,6 +59,8 @@ export interface CanvasTab {
   nodes: Node[];
   edges: Edge[];
   readOnly?: boolean;
+  /** The problem this design was created for (undefined for legacy tabs). */
+  problemId?: string;
 }
 
 interface HistoryEntry {
@@ -131,6 +133,8 @@ interface CanvasState {
   switchTab: (tabId: string) => void;
   closeTab: (tabId: string) => void;
   renameTab: (tabId: string, label: string) => void;
+  /** Create a fresh, named design tab for a problem and switch to it. */
+  newDesignTab: (problemId?: string) => void;
 
   // Undo/redo (not persisted)
   history: HistoryEntry[];
@@ -264,6 +268,20 @@ export const useCanvasStore = create<CanvasState>()(
         set((state) => ({
           tabs: state.tabs.map((t) => (t.id === tabId ? { ...t, label } : t)),
         }));
+      },
+
+      newDesignTab: (problemId) => {
+        const state = get();
+        const count = state.tabs.filter(
+          (t) => !t.id.startsWith("ref-") && t.id !== "my-design",
+        ).length;
+        get().addTab({
+          id: `design-${Date.now()}`,
+          label: `Design ${count + 2}`, // Design 1 is the default "My Design" tab
+          nodes: [],
+          edges: [],
+          problemId,
+        });
       },
 
       undo: () => {
