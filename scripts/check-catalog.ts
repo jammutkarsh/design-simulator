@@ -17,6 +17,7 @@ import {
 } from "../src/data/regionAvailability";
 import { PROBLEMS } from "../src/data/problems";
 import { CONCEPT_LIBRARY } from "../src/data/conceptLibrary";
+import { INTERVIEW_DATA } from "../src/data/interviewData";
 import { validateConnection, SERVICE_PORTS } from "../src/data/connectionRules";
 import { SERVICE_CONFIG, deriveCapacity, defaultConfig } from "../src/data/serviceConfig";
 import { INSTANCE_FAMILIES } from "../src/data/instanceFamilies";
@@ -360,6 +361,31 @@ if (MANUAL_PRICES.efs.storageGBMonth !== 0.3) {
   errors.push(
     `manualPricing.ts: EFS storage pinned at $0.30/GB-mo but is $${MANUAL_PRICES.efs.storageGBMonth}/GB-mo`,
   );
+}
+
+// --- 23. Every catalog concept must resolve to a Learn entry ---
+// getConceptByComponentId resolves catalog ids through the inverse bridge to
+// the concept-keyed library. If a catalog concept has no library entry, the
+// Learn section silently renders nothing for that service — the failure mode
+// of the raw-id lookup that shipped before this check existed.
+for (const c of SYSTEM_COMPONENTS) {
+  if (!c.concept) continue;
+  if (!CONCEPT_LIBRARY[c.concept]) {
+    errors.push(
+      `conceptLibrary.ts: catalog entry "${c.id}" has concept "${c.concept}" with no CONCEPT_LIBRARY entry — the Learn section resolves it to nothing`,
+    );
+  }
+}
+
+// --- 24. Library keys must agree with their entries' componentId ---
+// The key is the id consumers look up; a mismatched inner field is a second,
+// drifting copy of the same fact.
+for (const [key, entry] of Object.entries(CONCEPT_LIBRARY)) {
+  if (entry.componentId !== key) {
+    errors.push(
+      `conceptLibrary.ts: key "${key}" holds an entry whose componentId is "${entry.componentId}"`,
+    );
+  }
 }
 
 // NOTE: behavioural assertions (scoring floors, tick convergence) live in

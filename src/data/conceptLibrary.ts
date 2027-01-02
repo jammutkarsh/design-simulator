@@ -1,3 +1,5 @@
+import { conceptOf } from "@/data/conceptMap";
+
 export interface ComponentConcept {
   componentId: string;
   whenToUse: string[];
@@ -1227,5 +1229,10 @@ export const CONCEPT_LIBRARY: Record<string, ComponentConcept> = {
 };
 
 export function getConceptByComponentId(componentId: string): ComponentConcept | undefined {
-  return CONCEPT_LIBRARY[componentId];
+  // The library is keyed by generic concepts (dns, cdn, cache…); canvas nodes
+  // carry catalog ids (route53, cloudfront, elasticache…). Resolve through the
+  // inverse bridge so "Learn about CloudFront" finds the "cdn" entry — the
+  // same shape the palette uses. Without this, the Learn section silently
+  // never renders for any catalog node.
+  return CONCEPT_LIBRARY[conceptOf(componentId) ?? componentId];
 }
