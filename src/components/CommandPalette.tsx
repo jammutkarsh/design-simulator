@@ -305,7 +305,7 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
             title="Component mode — search and add components only (press / to toggle)"
             className={`hidden shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium transition-colors sm:flex ${
               componentMode
-                ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
+                ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
                 : "border-zinc-700/70 text-zinc-500 hover:text-zinc-300"
             }`}
           >
@@ -341,7 +341,7 @@ export function CommandPalette({ open, onClose, actions }: CommandPaletteProps) 
                       idx === active ? "bg-cyan-500/15 text-zinc-50" : "text-zinc-300 hover:bg-zinc-800"
                     }`}
                   >
-                    <Icon className={`h-4 w-4 shrink-0 ${idx === active ? "text-cyan-400" : "text-zinc-500"}`} />
+                    <Icon className={`h-4 w-4 shrink-0 ${idx === active ? "text-cyan-600 dark:text-cyan-400" : "text-zinc-500"}`} />
                     <span className="flex-1 truncate text-sm">{item.label}</span>
                     {!grouped && (
                       <span className="shrink-0 rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-zinc-500">

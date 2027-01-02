@@ -19,7 +19,7 @@ const COLORS = {
 const ICON_COLORS = {
   success: "text-emerald-400",
   error: "text-rose-400",
-  info: "text-cyan-400",
+  info: "text-cyan-600 dark:text-cyan-400",
 };
 
 export function Toast() {

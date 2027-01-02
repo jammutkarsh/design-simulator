@@ -26,7 +26,7 @@ function getCategoryColor(category: TradeoffEntry["category"]) {
     case "scaling":
       return "border-emerald-500/30 bg-emerald-500/10 text-emerald-400";
     case "availability":
-      return "border-cyan-500/30 bg-cyan-500/10 text-cyan-400";
+      return "border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-400";
     case "other":
       return "border-zinc-500/30 bg-zinc-500/10 text-zinc-400";
   }
@@ -76,7 +76,7 @@ export function TradeoffLog() {
             variant="outline"
             size="sm"
             onClick={() => setFormOpen(true)}
-            className="h-6 gap-1 border-zinc-700 px-2 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+            className="h-7 gap-1 border-zinc-700 px-2.5 text-xs text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
           >
             <Plus className="h-3 w-3" />
             Add
@@ -124,7 +124,7 @@ export function TradeoffLog() {
               size="sm"
               onClick={handleSave}
               disabled={!decision.trim()}
-              className="h-6 border-cyan-700 px-3 text-xs text-cyan-400 hover:bg-cyan-900/30 hover:text-cyan-300 disabled:opacity-40"
+              className="h-7 border-cyan-700 px-3 text-xs text-cyan-600 hover:bg-cyan-900/30 hover:text-cyan-700 disabled:opacity-40 dark:text-cyan-400 dark:hover:text-cyan-300"
             >
               Save
             </Button>

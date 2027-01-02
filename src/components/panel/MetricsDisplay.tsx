@@ -20,7 +20,7 @@ export function MetricsDisplay() {
         <div>
           <p className="text-xs font-medium text-zinc-300">No simulation data</p>
           <p className="mt-1 max-w-[200px] text-xs text-zinc-500">
-            Configure load above and click <span className="text-cyan-500">Run Simulation</span> to see metrics
+            Configure load above and click <span className="font-medium text-cyan-600 dark:text-cyan-500">Run Simulation</span> to see metrics
           </p>
         </div>
       </div>
@@ -90,13 +90,13 @@ export function MetricsDisplay() {
                 </div>
                 <div className="grid grid-cols-3 gap-2">
                   <div>
-                    <p className="metric-label text-[10px]">QPS</p>
+                    <p className="metric-label text-[11px]">QPS</p>
                     <p className="font-mono text-xs tabular-nums text-zinc-200">
                       {formatCompact(m.incomingQPS)}
                     </p>
                   </div>
                   <div>
-                    <p className="metric-label text-[10px]">Util</p>
+                    <p className="metric-label text-[11px]">Util</p>
                     <div className="flex items-center gap-1">
                       <div className="h-1 w-8 overflow-hidden rounded-full bg-zinc-700">
                         <div
@@ -110,7 +110,7 @@ export function MetricsDisplay() {
                     </div>
                   </div>
                   <div>
-                    <p className="metric-label text-[10px]">Latency</p>
+                    <p className="metric-label text-[11px]">Latency</p>
                     <p className="font-mono text-xs tabular-nums text-zinc-200">
                       {m.latencyMs.toFixed(0)}
                       <span className="text-zinc-500">
@@ -118,7 +118,7 @@ export function MetricsDisplay() {
                         {m.latencyP99.toFixed(0)}ms
                       </span>
                     </p>
-                    <p className="text-[10px] text-zinc-600">p50 / p99</p>
+                    <p className="text-[11px] text-zinc-300 dark:text-zinc-500">p50 / p99</p>
                   </div>
                 </div>
 
@@ -128,7 +128,7 @@ export function MetricsDisplay() {
                   <p className="mt-1.5 text-[11px] text-zinc-500">
                     {formatCompact(m.incomingReads)} reads · {formatCompact(m.incomingWrites)} writes
                     {m.absorbedReads > 0 && (
-                      <span className="text-cyan-400">
+                      <span className="text-cyan-600 dark:text-cyan-400">
                         {" "}· serves {formatCompact(m.absorbedReads)} reads itself
                       </span>
                     )}

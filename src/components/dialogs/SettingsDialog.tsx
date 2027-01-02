@@ -103,7 +103,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 aria-pressed={theme === t}
                 className={`flex-1 rounded-md border px-2.5 py-1.5 text-xs font-medium capitalize transition-colors ${
                   theme === t
-                    ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-300"
+                    ? "border-cyan-500/50 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300"
                     : "border-zinc-700 bg-zinc-800 text-zinc-400 hover:text-zinc-300"
                 }`}
               >

@@ -150,13 +150,13 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
       {/* Capacity (RPS) — always visible so a node reads as a component at a
           glance. Runtime numbers (utilization bar, status dot) stay gated
           behind the Node Details switch. */}
-      <span className="font-mono text-[10px] text-zinc-400">
+      <span className="font-mono text-[11px] text-zinc-400">
         {nodeData.maxQPS === Infinity ? '\u221e' : formatQPS(nodeData.maxQPS ?? 0)} qps
       </span>
 
       {/* Replicas badge */}
       {replicas > 1 && (
-        <span className="absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyan-600 px-1 text-[10px] font-bold text-white">
+        <span className="absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-cyan-600 px-1 text-[10px] font-bold text-zinc-950">
           ×{replicas}
         </span>
       )}
@@ -172,7 +172,7 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
               transition={{ duration: 0.3 }}
             />
           </div>
-          <span className={`font-mono text-[10px] ${utilizationStyle(utilization).text}`}>{(utilization * 100).toFixed(0)}%</span>
+          <span className={`font-mono text-[11px] ${utilizationStyle(utilization).text}`}>{(utilization * 100).toFixed(0)}%</span>
         </div>
       )}
 
@@ -193,7 +193,7 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
           edges don't re-anchor; `nodrag` so clicks/drags pass through. */}
       {selected && typeof nodeData.why === "string" && nodeData.why.length > 0 && (
         <div className="nodrag absolute left-1/2 top-full z-20 mt-2 w-60 -translate-x-1/2 rounded-lg border border-cyan-500/40 bg-zinc-900/95 p-2.5 text-left shadow-[var(--shadow-e2)] backdrop-blur-sm">
-          <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+          <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
             <Lightbulb className="h-3 w-3" />
             Why this is here
           </p>

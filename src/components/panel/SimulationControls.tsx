@@ -45,9 +45,9 @@ export function SimulationControls({ onSimulate }: SimulationControlsProps) {
           <button
             key={preset.label}
             onClick={() => setConfig({ requestsPerSec: preset.value })}
-            className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+            className={`rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors ${
               config.requestsPerSec === preset.value
-                ? "bg-cyan-500/15 text-cyan-500"
+                ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-500"
                 : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-300"
             }`}
           >
@@ -60,7 +60,7 @@ export function SimulationControls({ onSimulate }: SimulationControlsProps) {
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label className="text-xs text-zinc-400">Requests/sec</label>
-            <span className="font-mono text-xs text-cyan-500">
+            <span className="font-mono text-xs text-cyan-600 dark:text-cyan-500">
               {new Intl.NumberFormat("en-US").format(config.requestsPerSec)}
             </span>
           </div>
@@ -81,7 +81,7 @@ export function SimulationControls({ onSimulate }: SimulationControlsProps) {
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label className="text-xs text-zinc-400">Read / write mix</label>
-            <span className="font-mono text-xs text-cyan-500">
+            <span className="font-mono text-xs text-cyan-600 dark:text-cyan-500">
               {Math.round(config.readRatio * 100)}% reads
             </span>
           </div>
@@ -103,7 +103,7 @@ export function SimulationControls({ onSimulate }: SimulationControlsProps) {
                   <button
                     type="button"
                     onClick={() => setConfig({ readRatio: problemRatio / 100 })}
-                    className="text-cyan-400 underline-offset-2 hover:underline"
+                    className="text-cyan-600 underline-offset-2 hover:text-cyan-700 hover:underline dark:text-cyan-400 dark:hover:text-cyan-300"
                   >
                     Reset
                   </button>
@@ -124,7 +124,7 @@ export function SimulationControls({ onSimulate }: SimulationControlsProps) {
       <Button
         onClick={onSimulate}
         disabled={isRunning}
-        className="w-full gap-2 bg-cyan-600 text-white hover:bg-cyan-500 disabled:opacity-50"
+        className="w-full gap-2 bg-cyan-600 text-zinc-950 hover:bg-cyan-700 disabled:opacity-50 dark:hover:bg-cyan-400"
         size="sm"
       >
         {isRunning ? (

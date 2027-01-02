@@ -72,7 +72,7 @@ function SceneWelcome() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4 + i * 0.15, duration: 0.4 }}
-            className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-800 text-cyan-400 ring-1 ring-cyan-500/20"
+            className="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-800 text-cyan-600 ring-1 ring-cyan-500/20 dark:text-cyan-400"
           >
             <Icon className="h-4 w-4" />
           </motion.span>
@@ -110,7 +110,7 @@ function SceneWire() {
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1.2, duration: 0.4 }}
-        className="absolute left-1/2 top-[38%] -translate-x-1/2 rounded-full border border-cyan-500/30 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-cyan-300"
+        className="absolute left-1/2 top-[38%] -translate-x-1/2 rounded-full border border-cyan-500/30 bg-zinc-900 px-2 py-0.5 text-[11px] font-medium text-cyan-600 dark:text-cyan-300"
       >
         HTTP
       </motion.span>
@@ -206,7 +206,7 @@ function SceneInterview() {
   return (
     <div className="flex flex-col items-center gap-5">
       <div className="flex items-center gap-2">
-        <Clock className="h-4 w-4 text-cyan-400" />
+        <Clock className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
         <span className="font-mono text-2xl font-bold text-zinc-50">04:32</span>
       </div>
       <div className="flex items-center gap-1.5">
@@ -217,7 +217,7 @@ function SceneInterview() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: i * 0.12, duration: 0.35 }}
             className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium ${
-              i === 0 ? "bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-500/30" : "bg-zinc-800 text-zinc-500"
+              i === 0 ? "bg-cyan-500/15 text-cyan-700 ring-1 ring-cyan-500/30 dark:text-cyan-300" : "bg-zinc-800 text-zinc-500"
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${i === 0 ? "bg-cyan-400" : "bg-zinc-600"}`} />
@@ -243,7 +243,7 @@ function SceneCommand() {
       className="w-72 overflow-hidden rounded-xl border border-zinc-700/80 bg-zinc-900 shadow-[var(--shadow-e3)]"
     >
       <div className="flex items-center gap-2 border-b border-zinc-800 px-3 py-2.5">
-        <Command className="h-3.5 w-3.5 text-cyan-400" />
+        <Command className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-400" />
         <span className="text-xs text-zinc-300">cache</span>
         <span className="ml-auto h-3 w-px animate-pulse bg-cyan-400" />
       </div>
@@ -258,7 +258,7 @@ function SceneCommand() {
               transition={{ delay: 0.3 + i * 0.12, duration: 0.3 }}
               className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 ${i === 0 ? "bg-cyan-500/15" : ""}`}
             >
-              <Icon className={`h-4 w-4 ${i === 0 ? "text-cyan-400" : "text-zinc-500"}`} />
+              <Icon className={`h-4 w-4 ${i === 0 ? "text-cyan-600 dark:text-cyan-400" : "text-zinc-500"}`} />
               <span className="flex-1 text-xs text-zinc-200">{r.label}</span>
               <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-[10px] font-medium text-zinc-500">{r.tag}</span>
             </motion.div>
@@ -282,7 +282,7 @@ function SceneOutro() {
       </motion.div>
       <motion.div
         initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.4 }}
-        className="flex items-center gap-1.5 text-cyan-400"
+        className="flex items-center gap-1.5 text-cyan-600 dark:text-cyan-400"
       >
         <Sparkles className="h-4 w-4" />
         <span className="text-sm font-semibold">You&apos;re ready to build.</span>
@@ -483,7 +483,7 @@ export function Walkthrough({ open, onClose, onPickProblem }: WalkthroughProps) 
           {scene.cta && onPickProblem ? (
             <button
               onClick={() => { onClose(); onPickProblem(); }}
-              className="flex items-center gap-1.5 rounded-md bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-cyan-400"
+              className="flex items-center gap-1.5 rounded-md bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-400"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Start building

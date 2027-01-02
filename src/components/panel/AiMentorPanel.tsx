@@ -47,7 +47,7 @@ function renderInline(text: string): ReactNode[] {
       );
     } else {
       parts.push(
-        <code key={key++} className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-[11px] text-cyan-300">
+        <code key={key++} className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-[11px] text-cyan-600 dark:text-cyan-300">
           {token.slice(1, -1)}
         </code>
       );
@@ -316,7 +316,7 @@ export function AiMentorPanel() {
                 aria-pressed={provider === p}
                 className={`flex-1 rounded px-1.5 py-1 text-[11px] font-medium transition-colors ${
                   provider === p
-                    ? "bg-cyan-500/15 text-cyan-300"
+                    ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
                     : "bg-zinc-800 text-zinc-400 hover:text-zinc-300"
                 }`}
               >
@@ -353,14 +353,14 @@ export function AiMentorPanel() {
           <p className="text-[11px] leading-relaxed text-zinc-500">
             {provider === "ollama" && (
               <>
-                Fully local: install Ollama, then <code className="text-cyan-400">ollama pull llama3.2</code>.
+                Fully local: install Ollama, then <code className="text-cyan-600 dark:text-cyan-400">ollama pull llama3.2</code>.
                 Nothing leaves your machine.
               </>
             )}
             {provider === "openai" && (
               <>
                 Works with OpenAI, OpenRouter, DeepSeek, Groq, or any OpenAI-compatible
-                server (LM Studio: <code className="text-cyan-400">http://localhost:1234/v1</code>, no key).
+                server (LM Studio: <code className="text-cyan-600 dark:text-cyan-400">http://localhost:1234/v1</code>, no key).
               </>
             )}
             {provider === "anthropic" && (
@@ -404,7 +404,7 @@ export function AiMentorPanel() {
             if (m.role === "assistant" && !m.content && !streaming) return null;
             return m.role === "user" ? (
               <div key={i} className="ml-auto max-w-[85%] rounded-lg rounded-tr-sm bg-cyan-500/10 px-2.5 py-1.5">
-                <p className="text-xs text-cyan-200">{m.content}</p>
+                <p className="text-xs text-cyan-600 dark:text-cyan-200">{m.content}</p>
               </div>
             ) : (
               <div key={i} className="max-w-full rounded-lg rounded-tl-sm border border-zinc-800 bg-zinc-900/80 px-2.5 py-2">

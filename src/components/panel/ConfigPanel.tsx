@@ -75,7 +75,7 @@ export function ConfigPanel({
       <div>
         <div className="mb-1.5 flex items-center justify-between">
           <label className="text-xs text-zinc-400">Instances</label>
-          <span className="font-mono text-xs text-cyan-500">{replicas}</span>
+          <span className="font-mono text-xs text-cyan-600 dark:text-cyan-500">{replicas}</span>
         </div>
         <Slider
           aria-label="Instances"
@@ -93,7 +93,7 @@ export function ConfigPanel({
       <div className="rounded-md border border-zinc-700 bg-zinc-800/50 px-2.5 py-2">
         <div className="flex items-baseline justify-between">
           <span className="text-[11px] text-zinc-400">Effective capacity</span>
-          <span className="font-mono text-xs text-cyan-400">
+          <span className="font-mono text-xs text-cyan-600 dark:text-cyan-400">
             {(derived.maxQPS * replicas).toLocaleString()} QPS
           </span>
         </div>
@@ -173,7 +173,7 @@ function ParamControl({
               onClick={() => onChange(o.value)}
               className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${
                 current === o.value
-                  ? "border-cyan-500/30 bg-cyan-600/20 text-cyan-400"
+                  ? "border-cyan-500/30 bg-cyan-600/20 text-cyan-700 dark:text-cyan-400"
                   : "border-zinc-700 bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
               }`}
             >
@@ -194,7 +194,7 @@ function ParamControl({
       <div>
         <div className="mb-1 flex items-center justify-between">
           <span className="text-xs text-zinc-400">{param.label}</span>
-          <span className="font-mono text-xs text-cyan-500">
+          <span className="font-mono text-xs text-cyan-600 dark:text-cyan-500">
             {current.toLocaleString()} {param.unit}
           </span>
         </div>
@@ -227,7 +227,7 @@ function ParamControl({
           aria-pressed={current}
           className={`rounded-md border px-2 py-1 text-[11px] font-medium transition-colors disabled:opacity-50 ${
             current
-              ? "border-cyan-500/30 bg-cyan-600/20 text-cyan-400"
+              ? "border-cyan-500/30 bg-cyan-600/20 text-cyan-700 dark:text-cyan-400"
               : "border-zinc-700 bg-zinc-800 text-zinc-400"
           }`}
         >

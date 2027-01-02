@@ -11,7 +11,7 @@ import { scoreTradeoffs } from "./rules/tradeoffs";
 
 function getVerdict(total: number): { verdict: string; verdictColor: string } {
   if (total >= 86) return { verdict: "Architect Level", verdictColor: "text-emerald-400" };
-  if (total >= 71) return { verdict: "Excellent", verdictColor: "text-cyan-400" };
+  if (total >= 71) return { verdict: "Excellent", verdictColor: "text-cyan-600 dark:text-cyan-400" };
   if (total >= 51) return { verdict: "Good", verdictColor: "text-blue-400" };
   if (total >= 31) return { verdict: "Decent", verdictColor: "text-amber-400" };
   return { verdict: "Needs Work", verdictColor: "text-rose-400" };

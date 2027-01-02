@@ -156,11 +156,11 @@ export function ComponentPalette({ onCreateCustomComponent, onComponentAdded }: 
         {onCreateCustomComponent && query !== "" && totalMatches === 0 && (
           <button
             onClick={onCreateCustomComponent}
-            className="group flex w-full items-center gap-2 rounded-md border border-dashed border-zinc-700 bg-zinc-800/40 px-2.5 py-2 text-xs text-zinc-300 transition-colors hover:border-cyan-500/50 hover:bg-zinc-800 hover:text-cyan-300"
+            className="group flex w-full items-center gap-2 rounded-md border border-dashed border-zinc-700 bg-zinc-800/40 px-2.5 py-2 text-xs text-zinc-300 transition-colors hover:border-cyan-500/50 hover:bg-zinc-800 hover:text-cyan-700 dark:hover:text-cyan-300"
           >
-            <Sparkles className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+            <Sparkles className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
             <span className="flex-1 text-left">Create custom component</span>
-            <Plus className="h-3 w-3 shrink-0 text-zinc-500 group-hover:text-cyan-400" />
+            <Plus className="h-3 w-3 shrink-0 text-zinc-500 group-hover:text-cyan-600 dark:group-hover:text-cyan-400" />
           </button>
         )}
         {COMPONENT_CATEGORIES.map((cat) => {
@@ -184,7 +184,7 @@ export function ComponentPalette({ onCreateCustomComponent, onComponentAdded }: 
                 <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">
                   {CATEGORY_STYLE[cat].label}
                 </p>
-                <span className="flex h-4 min-w-4 items-center justify-center rounded bg-zinc-800 px-1 text-[11px] font-medium tabular-nums text-zinc-500">
+                <span className="flex h-4 min-w-4 items-center justify-center rounded bg-zinc-800 px-1 text-[11px] font-medium tabular-nums text-zinc-400 dark:text-zinc-500">
                   {items.length}
                 </span>
                 <div className="h-px flex-1 bg-zinc-800" />
@@ -245,11 +245,11 @@ export function ComponentPalette({ onCreateCustomComponent, onComponentAdded }: 
                               />
                             )}
                             {isCustom && (
-                              <span className="shrink-0 rounded bg-cyan-500/15 px-1 text-[10px] font-semibold uppercase tracking-wider text-cyan-400">
+                              <span className="shrink-0 rounded bg-cyan-500/15 px-1 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
                                 Custom
                               </span>
                             )}
-                            <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-500">
+                            <span className="shrink-0 font-mono text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
                               {item.maxQPS === Infinity ? "\u221e" : formatQPS(item.maxQPS)}
                             </span>
                             <button
@@ -257,7 +257,7 @@ export function ComponentPalette({ onCreateCustomComponent, onComponentAdded }: 
                                 e.stopPropagation();
                                 handleQuickAdd(item.id);
                               }}
-                              className={`flex ${isCoarse ? "h-9 w-9" : "h-5 w-5"} shrink-0 items-center justify-center rounded text-zinc-500 opacity-60 transition-[opacity,color,background-color] hover:bg-zinc-700 hover:text-cyan-400 hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100`}
+                              className={`flex ${isCoarse ? "h-9 w-9" : "h-5 w-5"} shrink-0 items-center justify-center rounded text-zinc-500 opacity-60 transition-[opacity,color,background-color] hover:bg-zinc-700 hover:text-cyan-600 dark:hover:text-cyan-400 hover:opacity-100 group-focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100`}
                               title="Add to canvas"
                               aria-label={`Add ${item.label} to canvas`}
                             >

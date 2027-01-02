@@ -62,7 +62,7 @@ function SidebarSections({
                   }}
                   className={`flex w-full items-center px-3 py-1.5 text-left text-xs transition-colors hover:bg-zinc-800 ${
                     section === activeLeftTab
-                      ? "text-cyan-500"
+                      ? "text-cyan-600 dark:text-cyan-500"
                       : "text-zinc-400 hover:text-zinc-200"
                   }`}
                 >

@@ -133,7 +133,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
                   }}
                   className={`flex w-full items-center px-3 py-1.5 text-left text-xs transition-colors hover:bg-zinc-800 ${
                     section.value === effectiveTab
-                      ? "text-cyan-500"
+                      ? "text-cyan-600 dark:text-cyan-500"
                       : "text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
@@ -148,7 +148,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
       {effectiveTab === "properties" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
-            <div className="p-3">
+            <div className="p-3 pb-10">
               <PropertiesTab />
             </div>
           </ScrollArea>
@@ -158,7 +158,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
       {effectiveTab === "simulation" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
-            <div className="p-3 space-y-4">
+            <div className="p-3 pb-10 space-y-4">
               <SimulationControls onSimulate={onSimulate} />
               <Separator className="bg-zinc-800" />
               <ScenarioControls />
@@ -171,7 +171,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
 
       {effectiveTab === "score" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
-          <div className="h-full p-3">
+          <div className="h-full p-3 pb-10">
             <ScoreReport />
           </div>
         </div>
@@ -180,7 +180,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
       {effectiveTab === "capacity" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
-            <div className="p-3">
+            <div className="p-3 pb-10">
               <CapacityCalculator />
             </div>
           </ScrollArea>
@@ -190,7 +190,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
       {effectiveTab === "cost" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
-            <div className="p-3">
+            <div className="p-3 pb-10">
               <CostReport />
             </div>
           </ScrollArea>
@@ -200,7 +200,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
       {effectiveTab === "tradeoffs" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
           <ScrollArea className="h-full">
-            <div className="p-3 space-y-4">
+            <div className="p-3 pb-10 space-y-4">
               <TradeoffLog />
               <Separator className="bg-zinc-800" />
               <TradeoffCards />
@@ -211,7 +211,7 @@ function RightTabs({ onSimulate }: { onSimulate: () => void }) {
 
       {effectiveTab === "ai-mentor" && (
         <div className="mt-0 flex-1 overflow-hidden min-h-0">
-          <div className="h-full p-3">
+          <div className="h-full p-3 pb-10">
             <AiMentorPanel />
           </div>
         </div>
@@ -312,7 +312,7 @@ function EdgePropertiesPanel() {
               onClick={() => updateEdgeData(selectedEdge.id, { async: false })}
               className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 !data.async
-                  ? "bg-cyan-600/20 text-cyan-400 border border-cyan-500/30"
+                  ? "bg-cyan-600/20 text-cyan-700 border border-cyan-500/30 dark:text-cyan-400"
                   : "bg-zinc-800 text-zinc-400 border border-zinc-700 hover:bg-zinc-700"
               }`}
             >
@@ -322,7 +322,7 @@ function EdgePropertiesPanel() {
               onClick={() => updateEdgeData(selectedEdge.id, { async: true })}
               className={`flex-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
                 data.async
-                  ? "bg-cyan-600/20 text-cyan-400 border border-cyan-500/30"
+                  ? "bg-cyan-600/20 text-cyan-700 border border-cyan-500/30 dark:text-cyan-400"
                   : "bg-zinc-800 text-zinc-400 border border-zinc-700 hover:bg-zinc-700"
               }`}
             >
@@ -563,7 +563,7 @@ function ConstraintsSection({ constraints }: { constraints: string[] }) {
       {constraints.length > 3 && (
         <button
           onClick={() => setExpanded(!expanded)}
-          className="flex items-center gap-1 text-xs text-cyan-500 transition-colors hover:text-cyan-400"
+          className="flex items-center gap-1 text-xs text-cyan-600 transition-colors hover:text-cyan-700 dark:text-cyan-500 dark:hover:text-cyan-300"
         >
           {expanded ? (
             <>
@@ -654,6 +654,7 @@ function LearnSection({ componentId, label }: { componentId: string; label: stri
       icon: Target,
       items: concept.whenToUse,
       accent: "text-emerald-400",
+      dotAccent: "bg-emerald-400",
       bgAccent: "bg-emerald-400/10",
       borderAccent: "border-emerald-500/30",
     },
@@ -663,6 +664,7 @@ function LearnSection({ componentId, label }: { componentId: string; label: stri
       icon: AlertTriangle,
       items: concept.keyTradeoffs,
       accent: "text-amber-400",
+      dotAccent: "bg-amber-400",
       bgAccent: "bg-amber-400/10",
       borderAccent: "border-amber-500/30",
     },
@@ -671,7 +673,8 @@ function LearnSection({ componentId, label }: { componentId: string; label: stri
       label: "Interview tips",
       icon: MessageCircle,
       items: concept.interviewTips,
-      accent: "text-cyan-400",
+      accent: "text-cyan-600 dark:text-cyan-400",
+      dotAccent: "bg-cyan-600 dark:bg-cyan-400",
       bgAccent: "bg-cyan-400/10",
       borderAccent: "border-cyan-500/30",
     },
@@ -681,6 +684,7 @@ function LearnSection({ componentId, label }: { componentId: string; label: stri
       icon: Layers,
       items: concept.commonPatterns.map((p) => p.name),
       accent: "text-violet-400",
+      dotAccent: "bg-violet-400",
       bgAccent: "bg-violet-400/10",
       borderAccent: "border-violet-500/30",
     },
@@ -692,7 +696,7 @@ function LearnSection({ componentId, label }: { componentId: string; label: stri
         onClick={() => setExpanded(!expanded)}
         className="flex w-full items-center gap-2 rounded-md border border-zinc-700 bg-zinc-800/50 px-2.5 py-2 text-left transition-colors hover:bg-zinc-800"
       >
-        <BookOpen className="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+        <BookOpen className="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
         <span className="flex-1 text-xs font-medium text-zinc-300">
           Learn about {label}
         </span>
@@ -758,7 +762,7 @@ function LearnSection({ componentId, label }: { componentId: string; label: stri
                           ))
                         : section.items.map((item, i) => (
                             <div key={i} className="flex items-start gap-1.5">
-                              <span className={`mt-1 h-1 w-1 shrink-0 rounded-full ${section.accent.replace("text-", "bg-")}`} />
+                              <span className={`mt-1 h-1 w-1 shrink-0 rounded-full ${section.dotAccent}`} />
                               <span className="text-[11px] leading-relaxed text-zinc-400">
                                 {item}
                               </span>

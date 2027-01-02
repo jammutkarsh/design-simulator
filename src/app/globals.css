@@ -39,6 +39,30 @@
   --color-cyan-500: var(--ac-500);
   --color-cyan-600: var(--ac-600);
   --color-cyan-700: var(--ac-700);
+  /* Accent text hues: only zinc + cyan were remapped above, but amber/rose/
+     emerald/red/yellow/green/blue/violet 300–400 are also used as TEXT
+     (verdict badges, learn sections, chips, the interview timer). Their stock
+     values are bright "on-dark" accents and fail AA on light surfaces, so they
+     get the same per-theme treatment: light = darker ink-grade step, dark =
+     stock Tailwind value (pixel-identical to before). */
+  --color-amber-200: var(--am-200);
+  --color-amber-300: var(--am-300);
+  --color-amber-400: var(--am-400);
+  --color-amber-500: var(--am-500);
+  --color-rose-200: var(--ro-200);
+  --color-rose-300: var(--ro-300);
+  --color-rose-400: var(--ro-400);
+  --color-rose-500: var(--ro-500);
+  --color-emerald-300: var(--em-300);
+  --color-emerald-400: var(--em-400);
+  --color-emerald-500: var(--em-500);
+  --color-red-400: var(--rd-400);
+  --color-yellow-400: var(--yl-400);
+  --color-green-400: var(--gr-400);
+  --color-blue-400: var(--bl-400);
+  --color-violet-400: var(--vi-400);
+  --color-purple-400: var(--pu-400);
+  --color-purple-500: var(--pu-500);
 }
 
 @theme inline {
@@ -109,6 +133,26 @@
   --ac-600: oklch(0.47 0.15 203);
   --ac-700: oklch(0.43 0.13 205);  /* links / accent text on white */
 
+  /* accent text hues — ink-grade dark steps so AA text holds on light panels */
+  --am-200: oklch(0.414 0.112 45.904);
+  --am-300: oklch(0.414 0.112 45.904);
+  --am-400: oklch(0.414 0.112 45.904);
+  --am-500: oklch(0.473 0.137 46.201);
+  --ro-200: oklch(0.41 0.159 10.272);
+  --ro-300: oklch(0.41 0.159 10.272);
+  --ro-400: oklch(0.455 0.188 13.697);
+  --ro-500: oklch(0.455 0.188 13.697);
+  --em-300: oklch(0.432 0.095 166.913);
+  --em-400: oklch(0.432 0.095 166.913);
+  --em-500: oklch(0.432 0.095 166.913);
+  --rd-400: oklch(0.444 0.177 26.899);
+  --yl-400: oklch(0.421 0.095 57.708);
+  --gr-400: oklch(0.448 0.119 151.328);
+  --bl-400: oklch(0.424 0.199 265.638);
+  --vi-400: oklch(0.432 0.232 292.759);
+  --pu-400: oklch(0.438 0.218 303.724);
+  --pu-500: oklch(0.438 0.218 303.724);
+
   --background: oklch(0.935 0.006 240);   /* canvas / app floor (soft gray) */
   --foreground: oklch(0.25 0.012 240);
   --card: oklch(0.965 0.004 240);         /* panels — soft off-white */
@@ -173,6 +217,26 @@
   --ac-500: oklch(0.74 0.14 197);
   --ac-600: oklch(0.66 0.14 200);
   --ac-700: oklch(0.57 0.12 203);
+
+  /* stock Tailwind values — dark accent text stays exactly as it was */
+  --am-200: oklch(0.924 0.12 95.746);
+  --am-300: oklch(0.879 0.169 91.605);
+  --am-400: oklch(0.828 0.189 84.429);
+  --am-500: oklch(0.769 0.188 70.08);
+  --ro-200: oklch(0.892 0.058 10.001);
+  --ro-300: oklch(0.81 0.117 11.638);
+  --ro-400: oklch(0.712 0.194 13.428);
+  --ro-500: oklch(0.645 0.246 16.439);
+  --em-300: oklch(0.845 0.143 164.978);
+  --em-400: oklch(0.765 0.177 163.223);
+  --em-500: oklch(0.696 0.17 162.48);
+  --rd-400: oklch(0.704 0.191 22.216);
+  --yl-400: oklch(0.852 0.199 91.936);
+  --gr-400: oklch(0.792 0.209 151.711);
+  --bl-400: oklch(0.707 0.165 254.624);
+  --vi-400: oklch(0.702 0.183 293.541);
+  --pu-400: oklch(0.714 0.203 305.504);
+  --pu-500: oklch(0.627 0.265 303.9);
 
   --background: oklch(0.145 0.012 240);     /* canvas / app floor — deepest */
   --foreground: oklch(0.96 0.008 240);
@@ -296,8 +360,9 @@ button, a, [role="button"], input, textarea, select { touch-action: manipulation
   text-transform: uppercase;
   letter-spacing: 0.07em;
   font-weight: 600;
-  color: var(--color-zinc-500);
+  color: var(--z-300);
 }
+.dark .metric-label { color: var(--z-500); }
 
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: transparent; }

@@ -78,7 +78,7 @@ export function ProblemSelector({ onCreateProblem }: ProblemSelectorProps) {
               <span
                 className={`flex-1 truncate text-xs font-medium ${
                   problem.id === selectedProblemId
-                    ? "text-cyan-500"
+                    ? "text-cyan-600 dark:text-cyan-500"
                     : "text-zinc-300"
                 }`}
               >
@@ -145,7 +145,7 @@ export function ProblemSelector({ onCreateProblem }: ProblemSelectorProps) {
               <span
                 className={`text-xs font-medium ${
                   problem.id === selectedProblemId
-                    ? "text-cyan-500"
+                    ? "text-cyan-600 dark:text-cyan-500"
                     : "text-zinc-300"
                 }`}
               >

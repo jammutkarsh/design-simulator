@@ -76,7 +76,7 @@ export function CostReport() {
         <div className="rounded-md border border-zinc-700 bg-zinc-800/40 px-2.5 py-2">
           <div className="flex items-center justify-between">
             <label className="text-[11px] text-zinc-400">Assumed average load</label>
-            <span className="font-mono text-[11px] text-cyan-500">
+            <span className="font-mono text-[11px] text-cyan-600 dark:text-cyan-500">
               {Math.round(avgLoadFactor * 100)}% of peak
             </span>
           </div>
@@ -118,7 +118,7 @@ export function CostReport() {
               <span className="truncate text-xs text-zinc-200">
                 {l.label}
                 {i === 0 && (
-                  <span className="ml-1.5 rounded bg-cyan-500/15 px-1 text-[10px] font-medium uppercase tracking-wider text-cyan-400">
+                  <span className="ml-1.5 rounded bg-cyan-500/15 px-1 py-0.5 text-[11px] font-medium uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
                     largest
                   </span>
                 )}

@@ -63,7 +63,7 @@ export function InterviewPhasePanel() {
 }
 
 function PhaseIcon({ icon }: { icon: string }) {
-  const cls = "h-4 w-4 text-cyan-500";
+  const cls = "h-4 w-4 text-cyan-600 dark:text-cyan-500";
   switch (icon) {
     case "ClipboardList":
       return <ClipboardList className={cls} />;
@@ -122,7 +122,7 @@ function CollapsibleGuide({ title, items }: { title: string; items: string[] }) 
         <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
           {title}
         </span>
-        <span className="ml-auto text-[10px] text-zinc-600">
+        <span className="ml-auto text-[11px] text-zinc-500 dark:text-zinc-600">
           {open ? "hide" : `${items.length} items`}
         </span>
       </button>
@@ -130,7 +130,7 @@ function CollapsibleGuide({ title, items }: { title: string; items: string[] }) 
         <div className="space-y-1">
           {items.map((item, i) => (
             <div key={i} className="flex items-start gap-2 rounded-md bg-zinc-800 px-2.5 py-2">
-              <span className="mt-0.5 text-[11px] text-zinc-600">{i + 1}.</span>
+              <span className="mt-0.5 text-[11px] text-zinc-500 dark:text-zinc-600">{i + 1}.</span>
               <span className="text-xs leading-relaxed text-zinc-400">{item}</span>
             </div>
           ))}

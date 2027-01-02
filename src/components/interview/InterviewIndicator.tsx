@@ -40,7 +40,7 @@ export function InterviewIndicator() {
     <div className="flex items-center gap-1.5">
       {/* Step circle */}
       <div
-        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cyan-500 font-mono text-[10px] font-bold text-white"
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-cyan-600 font-mono text-[11px] font-bold text-zinc-950"
         title={`Phase ${currentPhase + 1} of ${phases.length}: ${phase.name}`}
       >
         {currentPhase + 1}/{phases.length}

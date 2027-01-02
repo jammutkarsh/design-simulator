@@ -15,7 +15,7 @@ function CardBody({ card }: { card: TradeoffCard }) {
       <div className="grid grid-cols-2 gap-2">
         {/* Option A */}
         <div className="min-w-0 space-y-1.5">
-          <p className="break-words text-[11px] font-semibold text-cyan-400">
+          <p className="break-words text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
             {card.optionA.name}
           </p>
           <div>
@@ -79,7 +79,7 @@ function CardBody({ card }: { card: TradeoffCard }) {
       {/* When to choose */}
       <div className="space-y-1.5 border-t border-zinc-700 pt-2">
         <div>
-          <p className="text-[11px] font-medium text-cyan-500">
+          <p className="text-[11px] font-medium text-cyan-600 dark:text-cyan-500">
             Choose {card.optionA.name} when:
           </p>
           <p className="text-[11px] leading-relaxed text-zinc-400">
@@ -131,7 +131,7 @@ function CardItem({
       </button>
 
       {triggers && (
-        <p className="flex items-center gap-1 border-t border-cyan-500/20 bg-cyan-500/5 px-2.5 py-1 text-[10px] text-cyan-400">
+        <p className="flex items-center gap-1 border-t border-cyan-500/20 bg-cyan-500/5 px-2.5 py-1 text-[11px] text-cyan-700 dark:text-cyan-400">
           <Link2 className="h-3 w-3 shrink-0" />
           <span className="min-w-0 truncate">Relevant because of: {triggers.join(", ")}</span>
         </p>

@@ -96,7 +96,7 @@ function CategorySection({ category, index = 0 }: { category: CategoryScore; ind
 
 const VERDICT_BORDER: Record<string, string> = {
   "text-emerald-400": "border-emerald-400/30",
-  "text-cyan-400": "border-cyan-400/30",
+  "text-cyan-600 dark:text-cyan-400": "border-cyan-600/30 dark:border-cyan-400/30",
   "text-blue-400": "border-blue-400/30",
   "text-amber-400": "border-amber-400/30",
   "text-rose-400": "border-rose-400/30",
@@ -105,7 +105,7 @@ const VERDICT_BORDER: Record<string, string> = {
 
 const VERDICT_BG: Record<string, string> = {
   "text-emerald-400": "bg-emerald-400/5",
-  "text-cyan-400": "bg-cyan-400/5",
+  "text-cyan-600 dark:text-cyan-400": "bg-cyan-600/5 dark:bg-cyan-400/5",
   "text-blue-400": "bg-blue-400/5",
   "text-amber-400": "bg-amber-400/5",
   "text-rose-400": "bg-rose-400/5",
@@ -128,12 +128,12 @@ export function ScoreReport() {
     return (
       <div className="flex flex-col items-center gap-3 py-10 text-center">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-800 border border-zinc-700">
-          <Trophy className="h-4 w-4 text-zinc-500" />
+          <Trophy className="h-4 w-4 text-zinc-400" />
         </div>
         <div>
           <p className="text-xs font-medium text-zinc-300">Ready to evaluate</p>
           <p className="mt-1 max-w-[220px] text-xs text-zinc-500">
-            Design your system on the canvas, then click <span className="text-cyan-500">Score</span> to see how you did
+            Design your system on the canvas, then click <span className="font-medium text-cyan-600 dark:text-cyan-500">Score</span> to see how you did
           </p>
         </div>
       </div>
@@ -146,7 +146,7 @@ export function ScoreReport() {
 
   return (
     <ScrollArea className="h-full">
-      <div className="space-y-4 p-1">
+      <div className="space-y-4 p-1 pb-8">
         {/* Overall score */}
         <div className="flex flex-col items-center gap-2 py-4">
           <motion.div
@@ -235,7 +235,7 @@ export function ScoreReport() {
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-[11px] font-bold text-zinc-300">
                     {i + 1}
                   </span>
-                  <span className="text-xs text-zinc-400">{item}</span>
+                  <span className="text-[13px] leading-relaxed text-zinc-400">{item}</span>
                 </div>
               ))}
             </div>

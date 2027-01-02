@@ -120,7 +120,7 @@ function AnimatedEdgeInner({
             )}
             {badge && (
               <span
-                className={`rounded border px-1 py-0.5 text-[10px] font-medium leading-none ${badge.color}`}
+                className={`rounded border px-1 py-0.5 text-[11px] font-medium leading-none ${badge.color}`}
               >
                 {badge.text}
               </span>
@@ -128,7 +128,7 @@ function AnimatedEdgeInner({
             {suspect && (
               <span
                 title={suspectReason}
-                className="cursor-help rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-[10px] font-semibold leading-none text-amber-400"
+                className="cursor-help rounded border border-amber-500/40 bg-amber-500/15 px-1 py-0.5 text-[11px] font-semibold leading-none text-amber-400"
               >
                 ?
               </span>

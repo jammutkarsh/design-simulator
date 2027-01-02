@@ -229,7 +229,7 @@ export function DesignCanvas() {
 
         {/* Read-only hint for reference tabs */}
         {isReadOnly && (
-          <div className="pointer-events-none absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-cyan-500/30 bg-zinc-900/90 px-3 py-1 text-[11px] font-medium text-cyan-400 shadow-sm backdrop-blur">
+          <div className="pointer-events-none absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-cyan-500/30 bg-zinc-900/90 px-3 py-1 text-[11px] font-medium text-cyan-600 shadow-sm backdrop-blur dark:text-cyan-400">
             <Lock className="h-3 w-3" />
             Read-only reference
           </div>

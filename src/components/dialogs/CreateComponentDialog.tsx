@@ -112,7 +112,7 @@ export function CreateComponentDialog({ open, onClose }: CreateComponentDialogPr
                   onClick={() => setCategory(c as ComponentCategory)}
                   className={`rounded-md px-2 py-1.5 text-[11px] font-medium transition-colors ${
                     category === c
-                      ? "border border-cyan-500/30 bg-cyan-600/20 text-cyan-400"
+                      ? "border border-cyan-500/30 bg-cyan-600/20 text-cyan-700 dark:text-cyan-400"
                       : "border border-zinc-700 bg-zinc-800 text-zinc-400 hover:bg-zinc-700"
                   }`}
                 >
@@ -127,7 +127,7 @@ export function CreateComponentDialog({ open, onClose }: CreateComponentDialogPr
             <label className="mb-1 block text-xs text-zinc-400">Icon</label>
             <div className="flex items-center gap-2">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-zinc-700 bg-zinc-800">
-                <SelectedIcon className="h-4 w-4 text-cyan-400" />
+                <SelectedIcon className="h-4 w-4 text-cyan-600 dark:text-cyan-400" />
               </div>
               <select
                 value={icon}
@@ -212,7 +212,7 @@ export function CreateComponentDialog({ open, onClose }: CreateComponentDialogPr
           <button
             onClick={handleCreate}
             disabled={!label.trim()}
-            className="rounded-md bg-cyan-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-md bg-cyan-600 px-4 py-1.5 text-xs font-medium text-zinc-950 hover:bg-cyan-700 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-cyan-500"
           >
             Create Component
           </button>

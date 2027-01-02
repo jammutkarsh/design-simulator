@@ -138,7 +138,7 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
           aria-pressed={referenceActive}
           className={`flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
             referenceActive
-              ? "bg-cyan-500/15 text-cyan-300"
+              ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300"
               : "text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100"
           }`}
           title={referenceActive ? "Return to your design" : "Show the reference solution"}
@@ -354,7 +354,7 @@ export function TopBar({ onSimulate, onScore, onClearCanvas, onSave, onLoad, onI
           size="sm"
           onClick={onSimulate}
           disabled={isSimulating}
-          className="h-7 gap-1.5 bg-cyan-500 px-3 text-xs font-medium text-white transition-colors hover:bg-cyan-400 disabled:opacity-80"
+          className="h-7 gap-1.5 bg-cyan-600 px-3 text-xs font-medium text-zinc-950 transition-colors hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-400 disabled:opacity-80"
         >
           {isSimulating ? (
             <>

@@ -37,7 +37,7 @@ export function PenToolbar() {
         onClick={() => setMode(mode === "pen" ? "off" : "pen")}
         className={`${btn} ${
           mode === "pen"
-            ? "bg-cyan-500/20 text-cyan-400"
+            ? "bg-cyan-500/20 text-cyan-700 dark:text-cyan-400"
             : "text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
         }`}
         title="Pen (draw on canvas)"

@@ -31,7 +31,7 @@ const MODES = [
   {
     icon: GraduationCap,
     title: "Interview",
-    color: "text-cyan-400 bg-cyan-500/10 ring-cyan-500/25",
+    color: "text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 ring-cyan-500/25",
     body: "Run a timed 6-phase mock — Requirements → Estimation → API → Data Model → High-Level Design → Deep Dive — with a wall-clock timer and per-phase guidance.",
   },
   {
@@ -81,14 +81,14 @@ export function HowItWorksDialog({ open, onClose, onPickProblem, onPlayWalkthrou
             onClick={onPlayWalkthrough}
             className="group flex w-full items-center gap-3 overflow-hidden rounded-xl border border-cyan-500/30 bg-gradient-to-r from-cyan-500/15 to-blue-500/10 px-4 py-3 text-left transition-colors hover:border-cyan-400/50"
           >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500 text-white shadow-md shadow-cyan-500/30 transition-transform group-hover:scale-105">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-600 text-zinc-950 shadow-md shadow-cyan-500/30 transition-transform group-hover:scale-105 dark:bg-cyan-500">
               <PlayCircle className="h-5 w-5" />
             </span>
             <span className="flex-1">
               <span className="block text-sm font-semibold text-zinc-50">Watch the 60-second walkthrough</span>
               <span className="block text-xs text-zinc-400">An animated tour of the whole flow — build, simulate, score & interview.</span>
             </span>
-            <Sparkles className="h-4 w-4 shrink-0 text-cyan-400" />
+            <Sparkles className="h-4 w-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
           </button>
         )}
 
@@ -119,7 +119,7 @@ export function HowItWorksDialog({ open, onClose, onPickProblem, onPlayWalkthrou
           <ol className="space-y-2">
             {STEPS.map(([title, body], i) => (
               <li key={title} className="flex gap-3">
-                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 font-mono text-[11px] font-bold text-cyan-400">
+                <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cyan-500/15 font-mono text-[11px] font-bold text-cyan-700 dark:text-cyan-400">
                   {i + 1}
                 </span>
                 <p className="text-xs leading-relaxed text-zinc-300">
@@ -134,7 +134,7 @@ export function HowItWorksDialog({ open, onClose, onPickProblem, onPlayWalkthrou
         {/* Tips */}
         <section className="rounded-lg border border-zinc-800 bg-zinc-800/40 p-3.5">
           <div className="flex items-start gap-2.5">
-            <Command className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
+            <Command className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600 dark:text-cyan-400" />
             <p className="text-xs leading-relaxed text-zinc-400">
               <span className="font-semibold text-zinc-200">Power tip:</span> press{" "}
               <kbd className="rounded border border-zinc-700 bg-zinc-800 px-1.5 py-0.5 font-mono text-[11px] text-zinc-300">⌘K</kbd>{" "}
@@ -154,7 +154,7 @@ export function HowItWorksDialog({ open, onClose, onPickProblem, onPlayWalkthrou
         </button>
         <button
           onClick={() => { onClose(); onPickProblem?.(); }}
-          className="flex items-center gap-1.5 rounded-md bg-cyan-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-cyan-400"
+          className="flex items-center gap-1.5 rounded-md bg-cyan-600 px-3 py-1.5 text-xs font-semibold text-zinc-950 transition-colors hover:bg-cyan-700 dark:bg-cyan-500 dark:hover:bg-cyan-400"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Pick a problem

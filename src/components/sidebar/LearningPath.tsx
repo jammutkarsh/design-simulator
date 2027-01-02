@@ -202,7 +202,7 @@ export function LearningPath() {
                                 isCompleted
                                   ? "text-zinc-500 line-through"
                                   : isSelected
-                                    ? "text-cyan-500"
+                                    ? "text-cyan-600 dark:text-cyan-500"
                                     : "text-zinc-300"
                               }`}
                             >

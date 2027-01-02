@@ -25,8 +25,8 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmDialogProps) {
   const confirmClass = danger
-    ? "bg-rose-600 hover:bg-rose-500"
-    : "bg-cyan-600 hover:bg-cyan-500";
+    ? "bg-rose-700 hover:bg-rose-800 dark:bg-rose-500 dark:hover:bg-rose-400"
+    : "bg-cyan-600 hover:bg-cyan-700 dark:hover:bg-cyan-500";
 
   return (
     <ModalShell open={open} onClose={onClose} panelClassName="max-w-sm p-6" ariaLabel={title}>
@@ -59,7 +59,7 @@ export function ConfirmDialog({
             onClose();
           }}
           data-autofocus
-          className={`rounded-md px-4 py-1.5 text-xs font-medium text-white ${confirmClass}`}
+          className={`rounded-md px-4 py-1.5 text-xs font-medium text-zinc-950 ${confirmClass}`}
         >
           {confirmText}
         </button>

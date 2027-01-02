@@ -51,7 +51,7 @@ export function CapacityCalculator() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Calculator className="h-3.5 w-3.5 text-cyan-500" />
+        <Calculator className="h-3.5 w-3.5 text-cyan-600 dark:text-cyan-500" />
         <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
           Capacity Estimation
         </p>
@@ -186,7 +186,7 @@ function InputField({ label, value, onChange, presets }: InputFieldProps) {
     <div>
       <div className="mb-1.5 flex items-center justify-between">
         <label htmlFor={inputId} className="text-xs text-zinc-400">{label}</label>
-        <span className="font-mono text-xs text-cyan-500">
+        <span className="font-mono text-xs text-cyan-600 dark:text-cyan-500">
           {formatNumber(value)}
         </span>
       </div>
@@ -205,9 +205,9 @@ function InputField({ label, value, onChange, presets }: InputFieldProps) {
           <button
             key={p.label}
             onClick={() => onChange(p.value)}
-            className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
               value === p.value
-                ? "bg-cyan-500/15 text-cyan-500"
+                ? "bg-cyan-500/15 text-cyan-700 dark:text-cyan-500"
                 : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-300"
             }`}
           >
@@ -231,7 +231,7 @@ function ResultRow({ label, value, highlight }: ResultRowProps) {
       <span className="text-xs text-zinc-400">{label}</span>
       <span
         className={`font-mono text-xs font-medium ${
-          highlight ? "text-cyan-500" : "text-zinc-300"
+          highlight ? "text-cyan-600 dark:text-cyan-500" : "text-zinc-300"
         }`}
       >
         {value}

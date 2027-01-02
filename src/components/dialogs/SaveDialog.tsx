@@ -94,7 +94,7 @@ export function SaveDialog({ open, onClose }: SaveDialogProps) {
         <button
           onClick={handleSave}
           disabled={!name.trim()}
-          className="rounded-md bg-cyan-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="rounded-md bg-cyan-600 px-4 py-1.5 text-xs font-medium text-zinc-950 hover:bg-cyan-700 disabled:opacity-40 disabled:cursor-not-allowed dark:hover:bg-cyan-500"
         >
           Save
         </button>
