@@ -5,7 +5,8 @@ import type { ScoreResult } from "@/types/scoring";
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import { runSimulation } from "@/engine/simulator";
-import { SERVICE_CONFIG } from "@/data/serviceConfig";
+import { componentNodesOf } from "@/engine/analyze";
+import { defaultConfig, hasParam } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
 import { rolesOf } from "@/scoring/concepts";
 import { formatCompact } from "@/lib/utils";
@@ -149,16 +150,13 @@ export function computeHitRateSensitivity(
   readRatio: number,
   labelOf?: Map<string, string>,
 ): SensitivitySummary | null {
-  const componentNodes = nodes.filter((n) => n.type !== "text") as Node<ComponentNodeData>[];
+  const componentNodes = componentNodesOf(nodes);
   const zeroed: Node<ComponentNodeData>[] = componentNodes.map((n) => {
     const componentId = String((n.data as { componentId?: unknown })?.componentId ?? "");
     // Through the concept bridge: a legacy generic id (e.g. "cache") is a real
     // cache to the simulator and must be one here too.
     const resolvedId = resolveComponentId(componentId);
-    const hasHitRate = (SERVICE_CONFIG[resolvedId]?.params ?? []).some(
-      (p) => p.id === "cacheHitRate",
-    );
-    if (!hasHitRate) return n;
+    if (!hasParam(resolvedId, "cacheHitRate")) return n;
     const existing = (n.data as { config?: Record<string, unknown> })?.config ?? {};
     return { ...n, data: { ...n.data, config: { ...existing, cacheHitRate: 0 } } };
   });
@@ -234,20 +232,17 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
 
   // Cache assumptions — the numbers below all rest on these.
   const cacheNodes = nodes.filter((n) =>
-    (SERVICE_CONFIG[resolveComponentId(n.componentId)]?.params ?? []).some(
-      (p) => p.id === "cacheHitRate",
-    ),
+    hasParam(resolveComponentId(n.componentId), "cacheHitRate"),
   );
   if (cacheNodes.length > 0) {
     lines.push("");
     lines.push("CACHE ASSUMPTIONS:");
     for (const n of cacheNodes) {
-      const param = SERVICE_CONFIG[resolveComponentId(n.componentId)]?.params.find(
-        (p) => p.id === "cacheHitRate",
-      );
       const configured = n.config?.cacheHitRate;
       const pct =
-        typeof configured === "number" ? configured : Number(param?.default ?? 0);
+        typeof configured === "number"
+          ? configured
+          : Number(defaultConfig(resolveComponentId(n.componentId)).cacheHitRate ?? 0);
       lines.push(
         `- ${n.label}: cache hit rate ${pct}% (${
           typeof configured === "number" ? "set by user" : "default, not set by user"

@@ -1,7 +1,7 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { NodeMetrics, SimulationResult, Traffic } from "@/types/simulation";
-import { SERVICE_CONFIG } from "@/data/serviceConfig";
+import { hasParam } from "@/data/serviceConfig";
 import { runtimeCapacity, viewOf } from "@/data/nodeView";
 import { isCacheableTarget, isLoadBalancer } from "@/data/semantics";
 import {
@@ -29,8 +29,7 @@ const add = (a: Traffic, b: Traffic): Traffic => ({
  */
 function cacheHitRate(node: Node<ComponentNodeData>): number {
   const view = viewOf(node.data);
-  const spec = SERVICE_CONFIG[view.resolvedId];
-  if (!spec?.params.some((p) => p.id === "cacheHitRate")) return 0;
+  if (!hasParam(view.resolvedId, "cacheHitRate")) return 0;
   const pct = Number(view.config.cacheHitRate ?? 0);
   return Math.min(1, Math.max(0, pct / 100));
 }
@@ -42,8 +41,7 @@ function cacheHitRate(node: Node<ComponentNodeData>): number {
  */
 function readCapacityMultiplier(node: Node<ComponentNodeData>): number {
   const view = viewOf(node.data);
-  const spec = SERVICE_CONFIG[view.resolvedId];
-  if (!spec?.params.some((p) => p.id === "readReplicas")) return 1;
+  if (!hasParam(view.resolvedId, "readReplicas")) return 1;
   const replicas = Number(view.config.readReplicas ?? 0);
   return 1 + Math.max(0, replicas);
 }

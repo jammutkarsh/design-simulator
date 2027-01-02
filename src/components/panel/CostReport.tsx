@@ -9,6 +9,7 @@ import { useAppStore } from "@/store/appStore";
 import { estimateCost, type CostDimension } from "@/lib/cost";
 import { PRICING_VERSION, PRICING_FETCHED } from "@/data/pricing";
 import { AWS_REGIONS } from "@/data/regionAvailability";
+import { componentNodesOf } from "@/engine/analyze";
 import type { Node } from "@xyflow/react";
 
 const DIMENSION_LABEL: Record<CostDimension, string> = {
@@ -30,7 +31,7 @@ export function CostReport() {
   const setAvgLoadFactor = useSimulationStore((s) => s.setAvgLoadFactor);
 
   const componentNodes = useMemo(
-    () => nodes.filter((n) => n.type !== "text") as Node<ComponentNodeData>[],
+    () => componentNodesOf(nodes) as Node<ComponentNodeData>[],
     [nodes],
   );
   const cost = useMemo(

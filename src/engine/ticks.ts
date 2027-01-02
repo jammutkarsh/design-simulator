@@ -2,7 +2,7 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { NodeMetrics, SimulationResult } from "@/types/simulation";
 import { runSimulation } from "@/engine/simulator";
-import { isOutageExempt, isQueue as isQueueService } from "@/data/semantics";
+import { isOutageExempt, isQueue } from "@/data/semantics";
 import { runtimeCapacity } from "@/data/nodeView";
 
 /**
@@ -97,10 +97,6 @@ const RETRY_STORM_FLAG = 2;
 /** Autoscaling adds at most this multiple of the configured instance count. */
 const MAX_SCALE = 4;
 
-function isQueue(node: Node<ComponentNodeData>): boolean {
-  return isQueueService(String(node.data.componentId));
-}
-
 /**
  * Run the design over time.
  *
@@ -144,13 +140,13 @@ export function runTickedSimulation(
   // graph does not change between ticks, only load and capacity do.
   const consumerCapacity = new Map<string, number>();
   for (const n of nodes) {
-    if (!isQueue(n)) continue;
+    if (!isQueue(String(n.data.componentId))) continue;
     let cap = 0;
     for (const edge of edges) {
       if (edge.source !== n.id) continue;
       const child = nodes.find((c) => c.id === edge.target);
       if (!child) continue;
-      const childCap = deriveNodeCapacity(child);
+      const childCap = runtimeCapacity(child.data);
       cap += childCap;
     }
     consumerCapacity.set(n.id, cap);
@@ -170,7 +166,7 @@ export function runTickedSimulation(
     //    autoscaling is expressed as a replica multiplier — both keep the
     //    existing engine as the single implementation of graph traversal.
     const tickNodes = nodes.map((n) => {
-      const outage = scenario.outageAt?.(t, ticks) === true && isQueue(n) === false && !isEntryish(n);
+      const outage = scenario.outageAt?.(t, ticks) === true && isQueue(String(n.data.componentId)) === false && !isOutageExempt(String(n.data.componentId));
       const replicas = Math.max(1, Number(n.data.replicas) || 1) * (scale.get(n.id) ?? 1);
       return {
         ...n,
@@ -198,7 +194,7 @@ export function runTickedSimulation(
       if (!m) continue;
       const pending = (backlog.get(n.id) ?? 0) + m.incomingQPS;
 
-      if (isQueue(n)) {
+      if (isQueue(String(n.data.componentId))) {
         const drain = Math.min(consumerCapacity.get(n.id) ?? 0, m.effectiveQPS);
         const overflow = Math.max(0, pending - drain);
         backlog.set(n.id, overflow);
@@ -252,14 +248,4 @@ export function runTickedSimulation(
 
   const final = last ?? runSimulation(nodes, edges, baselineQPS, readRatio);
   return { ...final, series, scenario: scenarioId, retryStorm };
-}
-
-/** Effective capacity of a node as configured: derived from resolved config x replicas. */
-function deriveNodeCapacity(node: Node<ComponentNodeData>): number {
-  return runtimeCapacity(node.data);
-}
-
-/** Entry-ish nodes keep serving during an outage — the outage hits consumers. */
-function isEntryish(node: Node<ComponentNodeData>): boolean {
-  return isOutageExempt(String(node.data.componentId));
 }

@@ -607,6 +607,16 @@ export function defaultConfig(componentId: string): Record<string, string | numb
   return out;
 }
 
+/**
+ * Does this service's schema declare the given parameter? A schema fact that
+ * callers must not re-derive by string id — the cache-hit-rate knob was once
+ * sniffed in four places and the copies disagreed.
+ */
+export function hasParam(componentId: string, paramId: string): boolean {
+  const spec = SERVICE_CONFIG[resolveComponentId(componentId)];
+  return spec?.params.some((p) => p.id === paramId) ?? false;
+}
+
 export interface DerivedCapacity {
   maxQPS: number;
   latencyMs: number;
