@@ -2,13 +2,13 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
 import { nodeIs, presenceOf, ruleContext } from "@/scoring/concepts";
-import { hopDepth, prepareGraph } from "@/engine/designGraph";
+import { hopDepth } from "@/engine/designGraph";
 
 // Point budget (max 20): CDN 3 + cache-before-DB 4 + hop count 4 + DNS 1 +
 // async offloading 4 + load balancer 2 + low-latency store 2 = 20
 export function scoreLatency(
   nodes: Node<ComponentNodeData>[],
-  edges: Edge[],
+  _edges: Edge[],
   graph: ScoringGraph
 ): CategoryScore {
   const feedback: string[] = [];
@@ -74,9 +74,13 @@ export function scoreLatency(
     );
   }
 
-  // Minimal hops on the synchronous request path (4 pts; async edges excluded)
-  const syncGraph = prepareGraph(nodes, edges, { sync: true });
-  const { depth: maxDepth, cyclic } = hopDepth(nodes, syncGraph.syncAdjacency, syncGraph.syncInDegree);
+  // Minimal hops on the synchronous request path (4 pts; async edges excluded).
+  // The scorer already prepared the sync graph — no second preparation.
+  const { depth: maxDepth, cyclic } = hopDepth(
+    nodes,
+    graph.syncAdjacency,
+    graph.syncInDegree
+  );
   if (cyclic) {
     feedback.push(
       "Your design contains a cycle — requests could loop forever, so the hop count can't be credited. Break the cycle (for example, make the back-edge asynchronous via a queue) to earn these points."

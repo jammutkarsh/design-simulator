@@ -2,7 +2,7 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { ScoreResult, ScoringGraph, VerdictTier } from "@/types/scoring";
 import type { NodeMetrics } from "@/types/simulation";
-import { prepareGraph, reachableFrom } from "@/engine/designGraph";
+import { prepareGraph, reachableFrom, entryIds } from "@/engine/designGraph";
 import { scoreScalability } from "./rules/scalability";
 import { scoreAvailability } from "./rules/availability";
 import { scoreLatency } from "./rules/latency";
@@ -32,26 +32,25 @@ export function buildScoringGraph(
   nodes: Node<ComponentNodeData>[],
   edges: Edge[]
 ): ScoringGraph {
-  const graph = prepareGraph(nodes, edges, { skipSelfLoops: true });
+  const graph = prepareGraph(nodes, edges, { skipSelfLoops: true, sync: true });
 
-  const reachable = new Set<string>();
+  let reachable: Set<string>;
   if (!graph.hasEdges) {
     // No wiring at all: nothing is on a request path — except the trivial
     // single-node canvas, where the lone node is the whole system.
-    if (nodes.length === 1) reachable.add(nodes[0].id);
+    reachable = nodes.length === 1 ? new Set([nodes[0].id]) : new Set();
   } else {
-    // Entries: in-degree 0 with at least one outgoing edge
-    const entries = nodes
-      .filter(
-        (n) =>
-          (graph.inDegree.get(n.id) ?? 0) === 0 &&
-          (graph.adjacency.get(n.id)?.length ?? 0) > 0
-      )
-      .map((n) => n.id);
-    for (const id of reachableFrom(entries, graph.adjacency)) reachable.add(id);
+    // Entries: in-degree 0 with at least one outgoing edge — the same policy
+    // the engine uses, so scorer-entries and engine-entries cannot disagree.
+    reachable = reachableFrom(entryIds(graph, nodes), graph.adjacency);
   }
 
-  return { adjacency: graph.adjacency, reachable };
+  return {
+    adjacency: graph.adjacency,
+    syncAdjacency: graph.syncAdjacency,
+    syncInDegree: graph.syncInDegree,
+    reachable,
+  };
 }
 
 export function scoreDesign(

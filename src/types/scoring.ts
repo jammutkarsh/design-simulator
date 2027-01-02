@@ -6,6 +6,10 @@
 export interface ScoringGraph {
   /** Directed adjacency between component nodes. */
   adjacency: Map<string, string[]>;
+  /** Sync-only adjacency (async edges excluded) — carried so rules never re-prepare the graph. */
+  syncAdjacency: Map<string, string[]>;
+  /** In-degree over sync edges only, consistent with syncAdjacency. */
+  syncInDegree: Map<string, number>;
   /**
    * Node ids reachable from entry nodes (in-degree 0 with at least one
    * outgoing edge). Empty when the canvas has no edges, unless the canvas

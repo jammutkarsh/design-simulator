@@ -13,7 +13,7 @@ import { API_GATEWAY_BULK_QPS } from "@/data/billing";
 // CDN 3 + queue 3 = 20
 export function scoreCost(
   nodes: Node<ComponentNodeData>[],
-  edges: Edge[],
+  _edges: Edge[],
   graph: ScoringGraph,
   /** Metrics from the run being scored; the capacity check reads these, not node data. */
   metrics?: Map<string, NodeMetrics> | null
@@ -155,15 +155,13 @@ export function scoreCost(
   }
   // No cache or no DB = 0 points for this check (cache cost savings only apply when both exist)
 
-  // No disconnected nodes (3 pts) — self-loops and edges to non-component
-  // nodes (text annotations) don't count as being "connected"
-  const nodeIds = new Set(nodes.map((n) => n.id));
+  // No disconnected nodes (3 pts) — the prepared graph already excludes
+  // self-loops, edges to non-component nodes, and duplicate parallel edges,
+  // so "attached to anything" is a direct read of the cleaned adjacency.
   const attachedNodes = new Set<string>();
-  for (const edge of edges) {
-    if (edge.source === edge.target) continue;
-    if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) continue;
-    attachedNodes.add(edge.source);
-    attachedNodes.add(edge.target);
+  for (const [source, children] of graph.adjacency) {
+    if (children.length > 0) attachedNodes.add(source);
+    for (const target of children) attachedNodes.add(target);
   }
   const disconnected = nodes.filter((n) => !attachedNodes.has(n.id));
   if (disconnected.length === 0) {

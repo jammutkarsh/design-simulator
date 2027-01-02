@@ -3,6 +3,7 @@ import type { ComponentNodeData } from "@/store/canvasStore";
 import type { CategoryScore, ScoringGraph } from "@/types/scoring";
 import { presenceOf, rolesOf, ruleContext } from "@/scoring/concepts";
 import { isComputeCategory, isLoadBalancer } from "@/data/semantics";
+import { reachableFrom } from "@/engine/designGraph";
 
 // Point budget (max 20): LB 3 + scalable compute 3 + cache 3 + queue 3 +
 // DB scaling 3 + CDN 3 + LB->compute wiring 2 = 20
@@ -130,17 +131,9 @@ export function scoreScalability(
   // True when the LB feeds a compute node directly, or feeds an API gateway /
   // rate limiter that itself reaches a compute node downstream.
   const reachesCompute = (startId: string): boolean => {
-    const visited = new Set<string>([startId]);
-    const queue: string[] = [startId];
-    let head = 0;
-    while (head < queue.length) {
-      const id = queue[head++];
-      for (const child of graph.adjacency.get(id) ?? []) {
-        if (visited.has(child)) continue;
-        visited.add(child);
-        if (isComputeCategory(String(nodeMap.get(child)?.data.componentId))) return true;
-        queue.push(child);
-      }
+    for (const id of reachableFrom([startId], graph.adjacency)) {
+      if (id === startId) continue;
+      if (isComputeCategory(String(nodeMap.get(id)?.data.componentId))) return true;
     }
     return false;
   };
