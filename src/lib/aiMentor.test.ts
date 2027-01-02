@@ -13,7 +13,7 @@ import {
 } from "@/lib/aiMentor";
 import { testNode, testEdge } from "@/engine/testFixtures";
 import { runSimulation } from "@/engine/simulator";
-import type { SimulationResult } from "@/types/simulation";
+import type { TickResult } from "@/engine/ticks";
 import type { ScoreResult } from "@/types/scoring";
 import type { Problem } from "@/types/problem";
 
@@ -382,7 +382,7 @@ describe("buildDesignSnapshot", () => {
     tags: [],
   };
 
-  const simulation: SimulationResult = {
+  const simulation: TickResult = {
     nodeMetrics: new Map([
       [
         "n1",
@@ -406,6 +406,9 @@ describe("buildDesignSnapshot", () => {
     throughput: 100000,
     timestamp: 1,
     warnings: ["retry storm"],
+    series: [],
+    scenario: "steady",
+    retryStorm: false,
   };
 
   const score: ScoreResult = {
@@ -488,14 +491,15 @@ describe("buildDesignSnapshot", () => {
   });
 
   it("reports the sim config and ticked backlog/retry behaviour", () => {
-    const ticked = {
+    const ticked: TickResult = {
       ...simulation,
       series: [
-        { t: 0, offeredQPS: 100000, backlogTotal: 0 },
-        { t: 1, offeredQPS: 400000, backlogTotal: 52000 },
-        { t: 2, offeredQPS: 400000, backlogTotal: 18000 },
+        { t: 0, offeredQPS: 100000, deliveredQPS: 100000, backlogTotal: 0, nodeMetrics: new Map() },
+        { t: 1, offeredQPS: 400000, deliveredQPS: 100000, backlogTotal: 52000, nodeMetrics: new Map() },
+        { t: 2, offeredQPS: 400000, deliveredQPS: 100000, backlogTotal: 18000, nodeMetrics: new Map() },
       ],
       retryStorm: true,
+      scenario: "steady",
     };
     const snap = buildDesignSnapshot({
       problem,
@@ -508,9 +512,9 @@ describe("buildDesignSnapshot", () => {
     });
     expect(snap).toContain("scenario=spike");
     expect(snap).toContain("retries=0.5");
-    expect(snap).toContain("backlog peaked at 52.0K requests");
+    expect(snap).toContain("backlog peaked at 52k requests");
     expect(snap).toContain("RETRY STORM detected");
-    expect(snap).toContain("Peak offered load 400.0K req/s");
+    expect(snap).toContain("Peak offered load 400k req/s");
   });
 
   it("uses node ids to label metrics, not labels-as-ids", () => {

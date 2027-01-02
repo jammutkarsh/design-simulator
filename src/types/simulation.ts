@@ -35,8 +35,6 @@ export interface SimulationResult {
 
 export interface SimulationConfig {
   requestsPerSec: number;
-  durationSec: number;
-  rampUp: boolean;
   /** Fraction of offered load that is reads, 0..1. Seeded from the problem. */
   readRatio: number;
   /** Which load profile to run. Scoring always uses "steady". */

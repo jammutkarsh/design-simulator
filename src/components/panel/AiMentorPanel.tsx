@@ -17,7 +17,6 @@ import {
   computeHitRateSensitivity,
   MentorConnectionError,
   streamMentorResponse,
-  type SimulationExtras,
   type SnapshotEdge,
   type SnapshotNode,
 } from "@/lib/aiMentor";
@@ -183,16 +182,13 @@ export function AiMentorPanel() {
     }));
 
     // Ticked results carry `series` + `retryStorm` beyond the base shape —
-    // pass them through so scenario changes actually show up in the review.
-    const tickResult = (result ?? null) as
-      | (NonNullable<typeof result> & SimulationExtras)
-      | null;
-
+    // the store holds the ticked result directly, so no cast is needed for
+    // scenario changes to show up in the review.
     return buildDesignSnapshot({
       problem: getProblemById(selectedProblemId),
       nodes: snapshotNodes,
       edges: snapshotEdges,
-      simulation: tickResult ?? undefined,
+      simulation: result ?? undefined,
       simConfig,
       score: scoreResult ?? undefined,
       sensitivity: computeHitRateSensitivity(

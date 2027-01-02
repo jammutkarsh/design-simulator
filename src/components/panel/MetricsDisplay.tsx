@@ -5,15 +5,7 @@ import { useCanvasStore } from "@/store/canvasStore";
 import { Activity } from "lucide-react";
 import { nodeLabels } from "@/engine/analyze";
 import { STATUS_DOT, utilizationStyle } from "@/engine/status";
-
-/** Compact K/M/B abbreviation for large counts (Grafana-style). */
-function abbrev(n: number): string {
-  if (!Number.isFinite(n)) return "∞";
-  if (n >= 1e9) return (n / 1e9).toFixed(n % 1e9 === 0 ? 0 : 1) + "B";
-  if (n >= 1e6) return (n / 1e6).toFixed(n % 1e6 === 0 ? 0 : 1) + "M";
-  if (n >= 1e3) return (n / 1e3).toFixed(n % 1e3 === 0 ? 0 : 1) + "K";
-  return String(Math.round(n));
-}
+import { formatCompact } from "@/lib/utils";
 
 export function MetricsDisplay() {
   const result = useSimulationStore((s) => s.result);
@@ -47,7 +39,7 @@ export function MetricsDisplay() {
         <div className="rounded-lg bg-zinc-800/70 px-3 py-2.5">
           <p className="metric-label text-[11px]">Throughput</p>
           <p className="metric-value mt-1 font-mono text-2xl font-semibold leading-none text-zinc-50">
-            {abbrev(result.throughput)}
+            {formatCompact(result.throughput)}
             <span className="ml-1 align-baseline text-xs font-normal text-zinc-500">req/s</span>
           </p>
         </div>
@@ -100,7 +92,7 @@ export function MetricsDisplay() {
                   <div>
                     <p className="metric-label text-[10px]">QPS</p>
                     <p className="font-mono text-xs tabular-nums text-zinc-200">
-                      {abbrev(m.incomingQPS)}
+                      {formatCompact(m.incomingQPS)}
                     </p>
                   </div>
                   <div>
@@ -134,10 +126,10 @@ export function MetricsDisplay() {
                     where "we'll put Redis in front" stops being hand-waving. */}
                 {m.incomingQPS > 0 && (
                   <p className="mt-1.5 text-[11px] text-zinc-500">
-                    {abbrev(m.incomingReads)} reads · {abbrev(m.incomingWrites)} writes
+                    {formatCompact(m.incomingReads)} reads · {formatCompact(m.incomingWrites)} writes
                     {m.absorbedReads > 0 && (
                       <span className="text-cyan-400">
-                        {" "}· serves {abbrev(m.absorbedReads)} reads itself
+                        {" "}· serves {formatCompact(m.absorbedReads)} reads itself
                       </span>
                     )}
                   </p>

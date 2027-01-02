@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { SimulationResult, SimulationConfig } from "@/types/simulation";
+import type { SimulationConfig } from "@/types/simulation";
 import type { ScoreResult } from "@/types/scoring";
+import type { TickResult } from "@/engine/ticks";
 import { safeLocalStorage } from "./safeStorage";
 
 interface SimulationState {
@@ -9,14 +10,15 @@ interface SimulationState {
   config: SimulationConfig;
   /** 0..1 — assumed average load as a share of simulated peak (cost only). */
   avgLoadFactor: number;
-  result: SimulationResult | null;
+  /** Always a ticked result — the app runs the ticked engine exclusively. */
+  result: TickResult | null;
   scoreResult: ScoreResult | null;
   showScore: boolean;
 
   setRunning: (running: boolean) => void;
   setConfig: (config: Partial<SimulationConfig>) => void;
   setAvgLoadFactor: (factor: number) => void;
-  setResult: (result: SimulationResult | null) => void;
+  setResult: (result: TickResult | null) => void;
   setScoreResult: (result: ScoreResult | null) => void;
   setShowScore: (show: boolean) => void;
   /** Clear stale metrics/score — the CONFIG is deliberately kept. */
@@ -27,8 +29,6 @@ interface SimulationState {
 
 const defaultConfig: SimulationConfig = {
   requestsPerSec: 10000,
-  durationSec: 10,
-  rampUp: true,
   scenario: "steady",
   autoscaling: false,
   retryRate: 0,

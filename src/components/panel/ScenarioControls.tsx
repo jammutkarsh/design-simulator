@@ -22,8 +22,8 @@ export function ScenarioControls() {
   const updateAllNodeData = useCanvasStore((s) => s.updateAllNodeData);
   const [tick, setTick] = useState<number | null>(null);
 
-  const series = (result as { series?: TickSnapshot[] } | null)?.series;
-  const retryStorm = (result as { retryStorm?: boolean } | null)?.retryStorm === true;
+  const series = result?.series;
+  const retryStorm = result?.retryStorm === true;
 
   function scrubTo(t: number) {
     setTick(t);

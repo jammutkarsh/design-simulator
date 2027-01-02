@@ -6,8 +6,8 @@ import { deriveCapacity } from "@/data/serviceConfig";
 describe("simulation store", () => {
   beforeEach(() => {
     useSimulationStore.setState({
-      config: { requestsPerSec: 25000, durationSec: 10, rampUp: true, scenario: "spike", autoscaling: false, retryRate: 0.5, readRatio: 0.7 },
-      result: { nodeMetrics: new Map(), totalLatencyMs: 1, bottleneckNodes: [], throughput: 1, timestamp: 1, warnings: [] },
+      config: { requestsPerSec: 25000, scenario: "spike", autoscaling: false, retryRate: 0.5, readRatio: 0.7 },
+      result: { nodeMetrics: new Map(), totalLatencyMs: 1, bottleneckNodes: [], throughput: 1, timestamp: 1, warnings: [], series: [], scenario: "spike", retryStorm: false },
       scoreResult: { total: 10, categories: [], verdict: "x", verdictColor: "#000", summary: "" },
       showScore: true,
       isRunning: false,
@@ -32,8 +32,8 @@ describe("simulation store", () => {
 describe("canvas edits vs simulation config", () => {
   beforeEach(() => {
     useSimulationStore.setState({
-      config: { requestsPerSec: 42000, durationSec: 10, rampUp: true, scenario: "ramp", autoscaling: true, retryRate: 0, readRatio: 0.8 },
-      result: { nodeMetrics: new Map(), totalLatencyMs: 1, bottleneckNodes: [], throughput: 1, timestamp: 1, warnings: [] },
+      config: { requestsPerSec: 42000, scenario: "ramp", autoscaling: true, retryRate: 0, readRatio: 0.8 },
+      result: { nodeMetrics: new Map(), totalLatencyMs: 1, bottleneckNodes: [], throughput: 1, timestamp: 1, warnings: [], series: [], scenario: "ramp", retryStorm: false },
       scoreResult: null,
       showScore: false,
       isRunning: false,

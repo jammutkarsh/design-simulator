@@ -1,5 +1,6 @@
 import type { Problem } from "@/types/problem";
-import type { SimulationConfig, SimulationResult } from "@/types/simulation";
+import type { SimulationConfig } from "@/types/simulation";
+import type { TickResult } from "@/engine/ticks";
 import type { ScoreResult } from "@/types/scoring";
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
@@ -7,6 +8,7 @@ import { runSimulation } from "@/engine/simulator";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
 import { resolveComponentId } from "@/data/conceptMap";
 import { rolesOf } from "@/scoring/concepts";
+import { formatCompact } from "@/lib/utils";
 
 /**
  * AI Mentor — a local-LLM design reviewer.
@@ -113,12 +115,6 @@ export interface SnapshotEdge {
   async?: boolean;
 }
 
-/** Time-stepped extras carried by ticked simulation results. */
-export interface SimulationExtras {
-  series?: Array<{ t: number; offeredQPS: number; backlogTotal: number }>;
-  retryStorm?: boolean;
-}
-
 /** Result of re-running the pure simulator with every cache hit rate at 0%. */
 export interface SensitivitySummary {
   worstLabel: string;
@@ -130,7 +126,8 @@ export interface DesignSnapshotInput {
   problem?: Problem;
   nodes: SnapshotNode[];
   edges: SnapshotEdge[];
-  simulation?: SimulationResult & SimulationExtras;
+  /** The ticked result from the latest run — series and retry-storm included. */
+  simulation?: TickResult;
   /** The load settings the simulation ran with — context the AI needs. */
   simConfig?: Partial<SimulationConfig>;
   score?: ScoreResult;
@@ -192,13 +189,6 @@ export function computeHitRateSensitivity(
   };
 }
 
-function abbrev(n: number): string {
-  if (!Number.isFinite(n)) return "?";
-  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
-  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
-  return String(Math.round(n));
-}
-
 /**
  * Render the canvas + problem + metrics + score as compact text for a local
  * model. Local models have small context windows, so this is deliberately
@@ -230,7 +220,7 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
       n.service || n.label,
       n.category,
       `${n.replicas} replica${n.replicas === 1 ? "" : "s"}`,
-      `capacity ${abbrev(n.maxQPS)} QPS`,
+      `capacity ${formatCompact(n.maxQPS)} QPS`,
     ];
     const config = n.config && Object.keys(n.config).length > 0 ? JSON.stringify(n.config) : null;
     if (config) parts.push(config);
@@ -296,7 +286,7 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
     }
 
     lines.push(
-      `Throughput ${abbrev(simulation.throughput)} req/s, ` +
+      `Throughput ${formatCompact(simulation.throughput)} req/s, ` +
         `longest-path p50 ${simulation.totalLatencyMs.toFixed(0)}ms.`,
     );
 
@@ -310,14 +300,14 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
       const peakOffered = Math.max(...simulation.series.map((s) => s.offeredQPS));
       if (peak.backlogTotal > 0) {
         lines.push(
-          `Queue backlog peaked at ${abbrev(peak.backlogTotal)} requests (tick ${peak.t + 1}), ` +
-            `final backlog ${abbrev(simulation.series[simulation.series.length - 1].backlogTotal)}.`,
+          `Queue backlog peaked at ${formatCompact(peak.backlogTotal)} requests (tick ${peak.t + 1}), ` +
+            `final backlog ${formatCompact(simulation.series[simulation.series.length - 1].backlogTotal)}.`,
         );
       } else {
         lines.push("Queue backlog stayed at zero through the run.");
       }
       lines.push(
-        `Peak offered load ${abbrev(peakOffered)} req/s` +
+        `Peak offered load ${formatCompact(peakOffered)} req/s` +
           (simulation.retryStorm ? " — RETRY STORM detected." : "."),
       );
     }
@@ -331,7 +321,7 @@ export function buildDesignSnapshot(input: DesignSnapshotInput): string {
     for (const m of shown) {
       const label = labelOf.get(m.nodeId) ?? m.nodeId;
       lines.push(
-        `- ${label}: ${(m.utilization * 100).toFixed(0)}% util, ${abbrev(m.incomingQPS)} req/s, ` +
+        `- ${label}: ${(m.utilization * 100).toFixed(0)}% util, ${formatCompact(m.incomingQPS)} req/s, ` +
           `p50 ${m.latencyMs.toFixed(0)}ms, p99 ${m.latencyP99.toFixed(0)}ms` +
           (m.isBottleneck ? " ⚠ BOTTLENECK" : ""),
       );

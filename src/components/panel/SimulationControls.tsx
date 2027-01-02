@@ -115,8 +115,8 @@ export function SimulationControls({ onSimulate }: SimulationControlsProps) {
           </p>
         </div>
 
-        {/* Duration slider removed: the simulation engine performs a single-snapshot
-            calculation (not a time-series simulation), so durationSec has no effect. */}
+        {/* Duration knob removed: the ticked engine runs a fixed 120 ticks and
+            each scenario owns its load shape, so a duration setting has no effect. */}
       </div>
 
       <Separator className="bg-zinc-800" />
