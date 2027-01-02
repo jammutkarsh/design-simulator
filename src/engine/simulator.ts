@@ -1,16 +1,16 @@
 import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
-import type { NodeMetrics, NodeStatus, SimulationResult, Traffic } from "@/types/simulation";
+import type { NodeMetrics, SimulationResult, Traffic } from "@/types/simulation";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
 import { effectiveCapacity, viewOf } from "@/data/nodeView";
 import { isCacheableTarget, isLoadBalancer } from "@/data/semantics";
 import {
-  UTILIZATION_WARNING,
   UTILIZATION_CRITICAL,
   LATENCY_SPIKE_THRESHOLD,
   LATENCY_SPIKE_MULTIPLIER,
 } from "./constants";
 import { entryIds, longestPathLatency, prepareGraph } from "./designGraph";
+import { statusOf } from "./status";
 
 const ZERO: Traffic = { reads: 0, writes: 0 };
 const total = (t: Traffic): number => t.reads + t.writes;
@@ -46,12 +46,6 @@ function readCapacityMultiplier(node: Node<ComponentNodeData>): number {
   if (!spec?.params.some((p) => p.id === "readReplicas")) return 1;
   const replicas = Number(view.config.readReplicas ?? 0);
   return 1 + Math.max(0, replicas);
-}
-
-function getStatus(utilization: number): NodeStatus {
-  if (utilization > UTILIZATION_CRITICAL) return "critical";
-  if (utilization > UTILIZATION_WARNING) return "warning";
-  return "healthy";
 }
 
 /**
@@ -190,7 +184,7 @@ export function runSimulation(
         : (readCap > 0 ? incoming.reads / readCap : 0) + incoming.writes / effectiveQPS;
 
     const latency = computeLatency(data.latencyMs, utilization);
-    const status = getStatus(utilization);
+    const status = statusOf(utilization);
     const isBottleneck = utilization > UTILIZATION_CRITICAL;
 
     if (isBottleneck) bottleneckNodes.push(nodeId);

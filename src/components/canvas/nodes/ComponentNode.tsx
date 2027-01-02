@@ -14,17 +14,12 @@ import { AWS_REGIONS, isUnavailableInRegion } from "@/data/regionAvailability";
 import { getComponentById } from "@/data/componentLookup";
 import { awsIconUrl } from "@/lib/awsIcon";
 import type { ComponentCategory } from "@/types/component";
+import type { NodeStatus } from "@/types/simulation";
 import { useIsCoarsePointer } from "@/hooks/useBreakpoint";
 import { useAppStore } from "@/store/appStore";
+import { STATUS_DOT, utilizationStyle } from "@/engine/status";
 
 type ComponentNode = Node<ComponentNodeData, "component">;
-
-const STATUS_DOT: Record<string, string> = {
-  healthy: "bg-emerald-500",
-  warning: "bg-amber-500",
-  critical: "bg-rose-500",
-  idle: "bg-zinc-600",
-};
 
 function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
   const nodeData = data;
@@ -38,7 +33,7 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
   // normally, it just carries a visible warning.
   const region = useAppStore((s) => s.region);
   const regionUnavailable = isUnavailableInRegion(nodeData.componentId, region);
-  const status = (nodeData.status as string) ?? "idle";
+  const status = (nodeData.status as NodeStatus) ?? "idle";
   const statusDot = STATUS_DOT[status] ?? STATUS_DOT.idle;
   const isBottleneck = nodeData.isBottleneck ?? false;
   const replicas = nodeData.replicas ?? 1;
@@ -171,17 +166,13 @@ function ComponentNodeInner({ id, data, selected }: NodeProps<ComponentNode>) {
         <div className="mt-0.5 flex w-full items-center gap-1">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-zinc-800">
             <motion.div
-              className={`h-full rounded-full ${
-                utilization > 0.8 ? "bg-rose-500" : utilization > 0.5 ? "bg-amber-500" : "bg-emerald-500"
-              }`}
+              className={`h-full rounded-full ${utilizationStyle(utilization).bar}`}
               initial={{ width: 0 }}
               animate={{ width: `${Math.min(utilization * 100, 100)}%` }}
               transition={{ duration: 0.3 }}
             />
           </div>
-          <span className={`font-mono text-[10px] ${
-            utilization > 0.8 ? "text-rose-400" : utilization > 0.5 ? "text-amber-400" : "text-emerald-400"
-          }`}>{(utilization * 100).toFixed(0)}%</span>
+          <span className={`font-mono text-[10px] ${utilizationStyle(utilization).text}`}>{(utilization * 100).toFixed(0)}%</span>
         </div>
       )}
 

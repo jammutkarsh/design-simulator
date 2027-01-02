@@ -4,13 +4,7 @@ import { useSimulationStore } from "@/store/simulationStore";
 import { useCanvasStore } from "@/store/canvasStore";
 import { Activity } from "lucide-react";
 import { nodeLabels } from "@/engine/analyze";
-
-const STATUS_COLOR: Record<string, string> = {
-  healthy: "bg-emerald-500",
-  warning: "bg-amber-500",
-  critical: "bg-rose-500",
-  idle: "bg-zinc-600",
-};
+import { STATUS_DOT, utilizationStyle } from "@/engine/status";
 
 /** Compact K/M/B abbreviation for large counts (Grafana-style). */
 function abbrev(n: number): string {
@@ -92,7 +86,7 @@ export function MetricsDisplay() {
                 className="rounded-md bg-zinc-800 px-2.5 py-2"
               >
                 <div className="mb-1 flex items-center gap-1.5">
-                  <div className={`h-1.5 w-1.5 rounded-full ${STATUS_COLOR[m.status]}`} />
+                  <div className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[m.status]}`} />
                   <span className="text-xs font-medium text-zinc-300">
                     {label}
                   </span>
@@ -114,17 +108,11 @@ export function MetricsDisplay() {
                     <div className="flex items-center gap-1">
                       <div className="h-1 w-8 overflow-hidden rounded-full bg-zinc-700">
                         <div
-                          className={`h-full rounded-full ${
-                            m.utilization > 0.8 ? "bg-rose-500" :
-                            m.utilization > 0.5 ? "bg-amber-500" : "bg-emerald-500"
-                          }`}
+                          className={`h-full rounded-full ${utilizationStyle(m.utilization).bar}`}
                           style={{ width: `${Math.min(m.utilization * 100, 100)}%` }}
                         />
                       </div>
-                      <p className={`font-mono text-xs ${
-                        m.utilization > 0.8 ? "text-rose-400" :
-                        m.utilization > 0.5 ? "text-amber-400" : "text-emerald-400"
-                      }`}>
+                      <p className={`font-mono text-xs ${utilizationStyle(m.utilization).text}`}>
                         {(m.utilization * 100).toFixed(0)}%
                       </p>
                     </div>
