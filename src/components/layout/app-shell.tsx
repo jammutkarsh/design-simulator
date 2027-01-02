@@ -209,12 +209,15 @@ export function AppShell() {
   }, [handlePickProblem]);
 
   // The top-bar Reference button is a toggle: on shows the selected problem's
-  // reference, off returns to the user's own design. Users design one system
-  // at a time, so the working canvas is always "my-design".
+  // reference, off returns to the user's own design — the first non-reference
+  // tab (My Design when it's still open; it may have been closed).
   const handleToggleReference = useCallback(() => {
     const store = useCanvasStore.getState();
     if (store.activeTabId?.startsWith("ref-")) {
-      store.switchTab("my-design");
+      const own =
+        store.tabs.find((t) => t.id === "my-design") ??
+        store.tabs.find((t) => !t.id.startsWith("ref-"));
+      if (own) store.switchTab(own.id);
       useAppStore.getState().showToast("Back to your design", "info");
     } else {
       handleLoadReference();
@@ -242,7 +245,10 @@ export function AppShell() {
     const canvas = useCanvasStore.getState();
     const activeTab = canvas.tabs.find((t) => t.id === canvas.activeTabId);
     if (activeTab && activeTab.id.startsWith("ref-")) {
-      canvas.switchTab("my-design");
+      const own =
+        canvas.tabs.find((t) => t.id === "my-design") ??
+        canvas.tabs.find((t) => !t.id.startsWith("ref-"));
+      if (own) canvas.switchTab(own.id);
     }
     useInterviewStore.getState().startInterview();
     const app = useAppStore.getState();

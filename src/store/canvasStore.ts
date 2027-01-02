@@ -250,16 +250,17 @@ export const useCanvasStore = create<CanvasState>()(
       closeTab: (tabId) => {
         const before = get().activeTabId;
         set((state) => {
-          if (tabId === "my-design") return state; // Can't close the main tab
           const remaining = state.tabs.filter((t) => t.id !== tabId);
+          // The last tab stays: a canvas with no tab is nowhere to draw.
+          if (remaining.length === 0) return state;
           if (state.activeTabId === tabId) {
-            // Switch to my-design tab
-            const myDesign = remaining.find((t) => t.id === "my-design") ?? remaining[0];
+            // Switch to my-design when it's still around, else the first tab.
+            const next = remaining.find((t) => t.id === "my-design") ?? remaining[0];
             return {
               tabs: remaining,
-              activeTabId: myDesign.id,
-              nodes: myDesign.nodes,
-              edges: myDesign.edges,
+              activeTabId: next.id,
+              nodes: next.nodes,
+              edges: next.edges,
               selectedNodeId: null,
               selectedEdgeId: null,
               history: [],

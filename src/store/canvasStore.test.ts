@@ -152,4 +152,12 @@ describe("tabs", () => {
     s().closeTab("my-design");
     expect(s().tabs.length).toBeGreaterThanOrEqual(1);
   });
+
+  it("closes My Design once another tab exists", () => {
+    s().addTab({ id: "t2", label: "Second", nodes: [], edges: [] });
+    s().switchTab("my-design");
+    s().closeTab("my-design");
+    expect(s().tabs.some((t) => t.id === "my-design")).toBe(false);
+    expect(s().activeTabId).toBe("t2");
+  });
 });
