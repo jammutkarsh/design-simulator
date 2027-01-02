@@ -2,7 +2,7 @@ import type { Node, Edge } from "@xyflow/react";
 import type { ComponentNodeData } from "@/store/canvasStore";
 import type { NodeMetrics, SimulationResult, Traffic } from "@/types/simulation";
 import { SERVICE_CONFIG } from "@/data/serviceConfig";
-import { effectiveCapacity, viewOf } from "@/data/nodeView";
+import { runtimeCapacity, viewOf } from "@/data/nodeView";
 import { isCacheableTarget, isLoadBalancer } from "@/data/semantics";
 import {
   UTILIZATION_CRITICAL,
@@ -76,10 +76,11 @@ export function runSimulation(
   const nodeMetrics = new Map<string, NodeMetrics>();
   const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 
-  // Sanitized effective capacity per node (maxQPS * replicas)
+  // Sanitized effective capacity per node, derived from resolved config —
+  // one capacity answer, the same one the panel displays.
   const capacity = new Map<string, number>();
   for (const node of nodes) {
-    capacity.set(node.id, effectiveCapacity(node.data));
+    capacity.set(node.id, runtimeCapacity(node.data));
   }
 
   // Build adjacency and in-degree maps.

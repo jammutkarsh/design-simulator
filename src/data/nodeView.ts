@@ -1,6 +1,11 @@
 import type { ComponentNodeData } from "@/store/canvasStore";
 import { resolveComponentId } from "@/data/conceptMap";
-import { defaultConfig, deriveCapacity, type DerivedCapacity } from "@/data/serviceConfig";
+import {
+  defaultConfig,
+  deriveCapacity,
+  SERVICE_CONFIG,
+  type DerivedCapacity,
+} from "@/data/serviceConfig";
 
 /**
  * A node's effective identity and configuration, resolved once.
@@ -42,11 +47,19 @@ export function sanitizeReplicas(value: unknown): number {
 }
 
 /**
- * Effective per-node capacity: the snapshot figure times sanitized replicas.
- * The single clamp implementation shared by the steady-state and ticked
- * engines — a divergence here once meant the two engines disagreed on
- * whether a node was over capacity.
+ * Effective per-node capacity for simulation: the capacity a node actually
+ * runs with, sanitized, times replicas.
+ *
+ * Catalog services derive capacity from their resolved config — the same
+ * number the panel shows — so a stale snapshot field can never desync the
+ * simulator from what the user configured. Custom components have no schema:
+ * their snapshot figure IS the user's own number. The single clamp
+ * implementation shared by the steady-state and ticked engines.
  */
-export function effectiveCapacity(data: ComponentNodeData): number {
-  return sanitizeMaxQPS(data.maxQPS) * sanitizeReplicas(data.replicas);
+export function runtimeCapacity(data: ComponentNodeData): number {
+  const view = viewOf(data);
+  const q = SERVICE_CONFIG[view.resolvedId]
+    ? view.capacity.maxQPS
+    : sanitizeMaxQPS(data.maxQPS);
+  return sanitizeMaxQPS(q) * sanitizeReplicas(data.replicas);
 }
