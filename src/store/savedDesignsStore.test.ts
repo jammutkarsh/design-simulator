@@ -45,6 +45,42 @@ describe("importDesign", () => {
     expect(s().designs).toHaveLength(1);
   });
 
+  it("keeps every node's config — losing it resets instance sizes on round trip", () => {
+    const withConfig = {
+      ...validDesign,
+      nodes: [
+        {
+          ...validDesign.nodes[0],
+          data: {
+            ...validDesign.nodes[0].data,
+            config: { size: "m5.4xlarge", multiAz: true, readReplicas: 2 },
+          },
+        },
+      ],
+    };
+    expect(s().importDesign(JSON.stringify(withConfig)).ok).toBe(true);
+    const imported = s().designs[0].nodes[0].data as { config?: unknown };
+    expect(imported.config).toEqual({ size: "m5.4xlarge", multiAz: true, readReplicas: 2 });
+  });
+
+  it("drops non-primitive config values from untrusted input", () => {
+    const withJunk = {
+      ...validDesign,
+      nodes: [
+        {
+          ...validDesign.nodes[0],
+          data: {
+            ...validDesign.nodes[0].data,
+            config: { size: "m5.large", nested: { nope: true }, list: [1], fn: null, keep: 7 },
+          },
+        },
+      ],
+    };
+    expect(s().importDesign(JSON.stringify(withJunk)).ok).toBe(true);
+    const imported = s().designs[0].nodes[0].data as { config?: unknown };
+    expect(imported.config).toEqual({ size: "m5.large", keep: 7 });
+  });
+
   it("rejects malformed JSON with a reason, not an exception", () => {
     const r = s().importDesign("{ not json");
     expect(r.ok).toBe(false);

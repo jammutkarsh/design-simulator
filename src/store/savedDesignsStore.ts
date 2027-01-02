@@ -156,6 +156,23 @@ function num(v: unknown, fallback: number): number {
 }
 
 /**
+ * Keep only primitive config values. An imported file is untrusted input —
+ * objects, arrays, and functions must not smuggle themselves into node data.
+ * Returns undefined when nothing survives, so absent and empty configs are
+ * indistinguishable on load, exactly as `serializeNodes` emits them.
+ */
+function sanitizeConfig(raw: unknown): Record<string, string | number | boolean> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const out: Record<string, string | number | boolean> = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      out[key] = value;
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
  * Structurally validate an imported design and normalize it into the
  * SerializedNode/SerializedEdge shape (stripping unknown/runtime fields).
  * Accepts both the LoadDialog export envelope (a full SavedDesign) and the
@@ -239,6 +256,10 @@ function normalizeImportedDesign(parsed: unknown):
           maxQPS: num(d.maxQPS, 1000),
           latencyMs: num(d.latencyMs, 10),
           scalable: d.scalable !== false,
+          // MUST mirror serializeNodes: dropping `config` here silently
+          // resets every instance size, capacity unit, and storage class on
+          // an export→import round trip.
+          config: sanitizeConfig(d.config),
           why: typeof d.why === "string" ? d.why : undefined,
         },
       });
